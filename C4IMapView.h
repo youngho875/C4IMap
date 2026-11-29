@@ -381,6 +381,8 @@ private:
     int m_mapBrightness = 0, m_mapContrast = 0;
     CMapSearchJob m_searchJob;
     std::vector<MapSearchFeature> m_searchResults;
+    std::vector<MapSearchFeature> m_searchSelection;
+    COLORREF m_searchSelectionColor = RGB(0, 0, 139);
     std::vector<CString> m_searchLayerNames, m_searchFieldNames;
     int m_searchMode = 0;
     bool m_searchDragging = false, m_searchControlsDirty = true;

@@ -730,6 +730,7 @@ void CC4IMapView::OnLocalIdentify()
 
 void CC4IMapView::ShowLocalFeature(CPoint point)
 {
+    m_searchSelection.clear();
     m_pCoordMgr->ScreenXY2WorldXY(point.x,point.y,&m_searchIdentifyLocation.x,&m_searchIdentifyLocation.y);
     CString title;std::vector<CString> fields,values;
     auto frame=get_mainfrm();

@@ -2013,19 +2013,7 @@ void LocalGeometry(LocalShapeState &state, CDC *dc, OGRGeometry *geometry, const
         }
         dc->PolyPolygon(hit.points.data(), hit.counts.data(), (int)hit.counts.size());
     }
-    if (state.selectedDataset == dataset && state.selectedFid == fid)
-    {
-        CPen selection(PS_SOLID, 3, RGB(255, 220, 0));
-        auto old = dc->SelectObject(&selection);
-        dc->SelectStockObject(NULL_BRUSH);
-        if (hit.kind == 0)
-            dc->Ellipse(left - 8, top - 8, left + 9, top + 9);
-        if (hit.kind == 1)
-            dc->Polyline(hit.points.data(), (int)hit.points.size());
-        if (hit.kind == 2)
-            dc->PolyPolygon(hit.points.data(), hit.counts.data(), (int)hit.counts.size());
-        dc->SelectObject(old);
-    }
+    // Selection is rendered by the view after cached map layers (red identify / blue search).
     dc->RestoreDC(saved);
     state.hits.push_back(std::move(hit));
 }

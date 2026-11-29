@@ -38,7 +38,7 @@ protected:
 	afx_msg void OnEditClear();
 	afx_msg void OnViewOutput();
     afx_msg void OnSearchDoubleClick();
-    std::vector<MapSearchPoint> m_searchLocations;
+    std::vector<MapSearchFeature> m_searchFeatures;
 
 	DECLARE_MESSAGE_MAP()
 };

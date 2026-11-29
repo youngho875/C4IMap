@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #pragma pack(push, 8)
 #include <afxwin.h>
 #include <atlimage.h>
@@ -14,11 +14,15 @@ struct MapSearchFeature
     CString layer, path, identity;
     long long fid = -1;
     int kind = 0;
+    bool identified = false; // Attribute-query result, rendered in red.
     std::vector<CString> fields, values;
     std::vector<CPoint> screen;
     std::vector<MapSearchPoint> world;
     std::vector<int> parts;
 };
+COLORREF MapSearchSelectionColor(bool identified);
+bool MapSearchFocus(const MapSearchFeature& feature, MapSearchPoint& center);
+
 struct MapSearchQuery
 {
     CString layer, field, text;

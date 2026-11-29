@@ -154,6 +154,7 @@ void CC4IMapView::OnMapRibbonCommand(UINT id)
         MapSources().CancelIdentify();
         m_searchMode=0;m_searchDragging=false;
         m_searchResults.clear();
+        m_searchSelection.clear();
         if(GetCapture()==this)
             ReleaseCapture();
         frame->m_pRibbonSearchMapInput->SetEditText(_T(""));
@@ -240,6 +241,7 @@ void CC4IMapView::CaptureMapImage(bool clipboard)
 void CC4IMapView::DrawMapSearch(CDC* dc)
 {
     MapSearchDraw(dc,m_pCoordMgr,m_searchResults,m_searchColor);
+    MapSearchDraw(dc,m_pCoordMgr,m_searchSelection,m_searchSelectionColor);
     if(m_searchDragging)
     {
         CRect rect(m_searchStart,m_searchEnd);
@@ -256,9 +258,18 @@ void CC4IMapView::DrawMapSearch(CDC* dc)
     }
 }
 
-LRESULT CC4IMapView::OnMapSearchMove(WPARAM,LPARAM data)
+LRESULT CC4IMapView::OnMapSearchMove(WPARAM featureMessage,LPARAM data)
 {
-    auto location=reinterpret_cast<const MapSearchPoint*>(data);
+    MapSearchPoint center;
+    if (featureMessage == 1 && data)
+    {
+        const auto& feature = *reinterpret_cast<const MapSearchFeature*>(data);
+        if (!MapSearchFocus(feature, center)) return 0;
+        MapSources().CancelIdentify(); // A stale server reply must not replace this selection.
+        m_searchSelection = {feature};
+        m_searchSelectionColor = MapSearchSelectionColor(feature.identified);
+    }
+    auto location = featureMessage == 1 ? &center : reinterpret_cast<const MapSearchPoint*>(data);
     if(!location)
         return 0;
     double x,y;
@@ -282,8 +293,45 @@ void CC4IMapView::OutputMapIdentify(const CString& title,const std::vector<CStri
         feature.layer=title;
         feature.fields=fields;
         feature.values=values;
-        feature.world.push_back(m_searchIdentifyLocation);
+        // Local SHP carries a dataset path/FID. Tiled features carry attribute values.
+        // Resolve the actual picked geometry, rather than drawing only its center.
+        std::vector<MapSearchFeature> candidates;
+        if (C4MAP_SHAPE_MODE != 2)
+            get_mainfrm()->m_indexMap.SearchSnapshot(m_pCoordMgr, candidates);
+        MapSources().SearchSnapshot(m_pCoordMgr, candidates);
+        CString path, fid;
+        for (size_t i = 0; i < fields.size() && i < values.size(); ++i)
+        {
+            if (fields[i] == _T("파일")) path = values[i];
+            if (fields[i].CompareNoCase(_T("FID")) == 0) fid = values[i];
+        }
+        double x, y;
+        m_pCoordMgr->WorldXY2ScreenXY(m_searchIdentifyLocation.x, m_searchIdentifyLocation.y, &x, &y);
+        MapSearchQuery hit;
+        hit.spatial = true;
+        hit.area = CRect((int)x - 8, (int)y - 8, (int)x + 9, (int)y + 9);
+        for (auto it = candidates.rbegin(); it != candidates.rend(); ++it)
+        {
+            bool same = !path.IsEmpty() && it->path.CompareNoCase(path) == 0 && it->identity == fid;
+            if (path.IsEmpty() && !it->fields.empty() && it->fields == fields && it->values == values)
+                same = CMapSearchJob::Intersects(*it, hit);
+            if (same) { feature = *it; break; }
+        }
+        feature.layer = title;
+        feature.fields = fields;
+        feature.values = values;
+        feature.identified = true;
+        if (feature.world.empty())
+        {
+            // Image-only WMS replies may contain attributes but no geometry.
+            feature.world.push_back(m_searchIdentifyLocation);
+            feature.parts.push_back(1);
+        }
+        m_searchSelection = {feature};
+        m_searchSelectionColor = MapSearchSelectionColor(true);
         reply.features.push_back(std::move(feature));
     }
+    if (fields.empty()) m_searchSelection.clear();
     get_mainfrm()->m_wndOutput.ShowMapSearch(reply);
+    Invalidate(FALSE);
 }

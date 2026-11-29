@@ -521,7 +521,7 @@ void COutputList::ShowMapSearch(const MapSearchReply& reply)
 {
     SetRedraw(FALSE);
     ResetContent();
-    m_searchLocations.clear();
+    m_searchFeatures.clear();
     int header=AddString(reply.message);SetItemData(header,0);
     for(const auto& feature:reply.features)
     {
@@ -534,10 +534,8 @@ void COutputList::ShowMapSearch(const MapSearchReply& reply)
         }
         int index=AddString(row);
         if(feature.world.empty()){SetItemData(index,0);continue;}
-        double minX=feature.world[0].x,maxX=minX,minY=feature.world[0].y,maxY=minY;
-        for(auto point:feature.world){minX=(std::min)(minX,point.x);maxX=(std::max)(maxX,point.x);minY=(std::min)(minY,point.y);maxY=(std::max)(maxY,point.y);}
-        m_searchLocations.push_back({(minX+maxX)/2,(minY+maxY)/2});
-        SetItemData(index,m_searchLocations.size());
+        m_searchFeatures.push_back(feature);
+        SetItemData(index,m_searchFeatures.size());
     }
     SetRedraw(TRUE);Invalidate(FALSE);
 }
@@ -546,7 +544,7 @@ void COutputList::OnSearchDoubleClick()
 {
     int selected=GetCurSel();if(selected==LB_ERR)return;
     auto index=GetItemData(selected);
-    if(index==0||index==LB_ERR||index>m_searchLocations.size())return;
+    if(index==0||index==LB_ERR||index>m_searchFeatures.size())return;
     auto frame=DYNAMIC_DOWNCAST(CFrameWnd,AfxGetMainWnd());
-    if(frame&&frame->GetActiveView())frame->GetActiveView()->SendMessage(WM_MAP_SEARCH_MOVE,0,(LPARAM)&m_searchLocations[index-1]);
+    if(frame&&frame->GetActiveView())frame->GetActiveView()->SendMessage(WM_MAP_SEARCH_MOVE,1,(LPARAM)&m_searchFeatures[index-1]);
 }
