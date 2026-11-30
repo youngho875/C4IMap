@@ -82,15 +82,9 @@ public:
 	void OpenShapeFile();
 	void PointshapeDraw(CDC* pDC, float fCenterX, float fCenterY, float fScale);
 	void PolylineshapeDraw(CDC* pDC, float fCenterX, float fCenterY, float fScale);
-	//void PolygonshapeDraw(CDC* pDC, float fCenterX, float fCenterY, float fScale);
 	void IndexMapDraw(CDC* pDC, float fCenterX, float fCenterY, float fScale);
-
 	void shapeDraw(CDC* pDC, float fCenterX, float fCenterY, float fScale);
 
-	void OpenDTEDFile(std::string filename);
-	double valueAt(double lat, double lon);
-
-	//void height(double lat, double lon);
 
 public:
     bool LoadLocal(const CString& folder,const CString& xml,const CString& gss,int fallbackEpsg,CString& message);
@@ -100,7 +94,7 @@ public:
     static void ResolveLocalStyles(const CString& folder,CString& xml,CString& gss);
     std::vector<LocalDisplayLayer> LocalDisplayLayers() const;
     void SetLocalDisplayVisible(size_t id,bool visible);
-    void BeginLocalFrame();
+    void BeginLocalFrame();  
     void DrawLocal(CDC* dc,float cx,float cy,float scale);
     bool IdentifyLocal(CPoint point,CString& title,std::vector<CString>& fields,std::vector<CString>& values);
     bool LocalVisible() const;
