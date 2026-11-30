@@ -173,12 +173,15 @@ void CTmsMgr::Load(CRect rect)
         ScreenToGeo(center.x, center.y + 1, lonY, latY))
     {
         double dx = std::fabs(lonX - lon0);
-        if (dx > 180.0) dx = 360.0 - dx;
+        if (dx > 180.0)
+            dx = 360.0 - dx;
         const double degreesPerPixel = std::max(dx, std::fabs(latY - lat0));
         desiredLevel = CalcLevel(0, 0, degreesPerPixel, 0, CRect(0, 0, 1, 1));
     }
     auto selected = mAvailableLevels.upper_bound(desiredLevel);
-    if (selected != mAvailableLevels.begin()) --selected;
+    if (selected != mAvailableLevels.begin()) 
+        --selected;
+
     const long level = *selected;
     const long rows = 1L << level;
     const long columns = rows * 2;

@@ -12,14 +12,15 @@ bool CMapNavigationHistory::Equal(const MapNavigationView& a,const MapNavigation
 
 void CMapNavigationHistory::Record(const MapNavigationView& view)
 {
-    if(!std::isfinite(view.longitude)||!std::isfinite(view.latitude)||!std::isfinite(view.denominator)||view.denominator<=0)
+    if(!std::isfinite(view.longitude) || !std::isfinite(view.latitude) ||
+        !std::isfinite(view.denominator) || view.denominator<=0)
         return;
     if(!m_hasInitial)
     {
         m_initial=view;
         m_hasInitial=true;
     }
-    if(!m_views.empty()&&Equal(m_views[m_index],view))
+    if(!m_views.empty() && Equal(m_views[m_index],view))
         return;
     if(!m_views.empty())
         m_views.resize(m_index+1);
@@ -31,12 +32,12 @@ void CMapNavigationHistory::Record(const MapNavigationView& view)
 
 bool CMapNavigationHistory::CanPrevious() const
 {
-    return !m_views.empty()&&m_index>0;
+    return !m_views.empty() && m_index>0;
 }
 
 bool CMapNavigationHistory::CanNext() const
 {
-    return !m_views.empty()&&m_index+1<m_views.size();
+    return !m_views.empty() && m_index+1<m_views.size();
 }
 
 bool CMapNavigationHistory::Previous(MapNavigationView& view)
@@ -69,23 +70,28 @@ bool CMapNavigationHistory::ParseNumber(CString text,double& value,bool scale)
     text.Replace(_T(","),_T(""));
     if(scale&&text.Left(2)==_T("1:"))
         text=text.Mid(2);
-    text.Trim();if(text.IsEmpty())
+    text.Trim();
+    if(text.IsEmpty())
         return false;
     TCHAR* end=nullptr;
     value=_tcstod(text,&end);
-    return end&&*end==0&&std::isfinite(value)&&value>0;
+    return end && *end==0 && std::isfinite(value) && value>0;
 }
 
 CMapCoordinateDialog::CMapCoordinateDialog(double longitude,double latitude,CWnd* parent)
     : CModelessDialog((UINT)0,parent),m_longitude(longitude),m_latitude(latitude) {}
+
 bool CMapCoordinateDialog::Show(std::function<void(CMapCoordinateDialog&)> accepted)
 {
     WORD storage[32]={};
     auto dialog=reinterpret_cast<DLGTEMPLATE*>(storage);
-    dialog->style=WS_POPUP|WS_CAPTION|WS_SYSMENU|DS_MODALFRAME;dialog->cx=230;dialog->cy=90;
+    dialog->style=WS_POPUP|WS_CAPTION|WS_SYSMENU|DS_MODALFRAME;
+    dialog->cx=230;
+    dialog->cy=90;
     return OpenTemplate(dialog, m_pParentWnd, [this, accepted]() 
         { 
-            if (accepted) accepted(*this); 
+            if (accepted) 
+                accepted(*this); 
         });
 }
 
@@ -117,17 +123,20 @@ void CMapCoordinateDialog::OnOK()
     {
         CString text;
         edit.GetWindowText(text);
-        text.Trim();TCHAR* end=nullptr;
+        text.Trim();
+        TCHAR* end=nullptr;
         number=_tcstod(text,&end);
-        return !text.IsEmpty()&&end&&*end==0&&std::isfinite(number);
+        return !text.IsEmpty() && end && *end==0 && std::isfinite(number);
     };
     double lon,lat;
-    if(!parse(m_lonEdit,lon)||!parse(m_latEdit,lat)||lon<-180||lon>180||lat<-90||lat>90)
+    if(!parse(m_lonEdit,lon) || !parse(m_latEdit,lat) || lon<-180 || lon>180 || lat<-90 || lat>90)
     {
         AfxMessageBox(_T("경도 -180~180, 위도 -90~90 범위의 십진도를 입력하세요."));
         return;
     }
-    m_longitude=lon;m_latitude=lat;
+    m_longitude=lon;
+    m_latitude=lat;
+    
     CModelessDialog::OnOK();
 }
 

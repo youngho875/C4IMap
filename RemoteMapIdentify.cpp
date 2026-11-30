@@ -113,7 +113,8 @@ std::string RemoteMapIdentify::QueryWfs(const MapSourceLayer &source, const Requ
         std::unique_ptr<OGRCoordinateTransformation, decltype(&OCTDestroyCoordinateTransformation)>(
             OGRCreateCoordinateTransformation(native.get(), &wgs),
             OCTDestroyCoordinateTransformation);
-    double x[] = {q.west, q.east, q.east, q.west}, y[] = {q.south, q.south, q.north, q.north};
+    double x[] = { q.west, q.east, q.east, q.west };
+    double y[] = { q.south, q.south, q.north, q.north };
     if (!toNative || !toWgs || !toNative->Transform(4, x, y))
         return "WFS coordinate conversion failed";
     layer->SetSpatialFilterRect(*std::min_element(x, x + 4), *std::min_element(y, y + 4),

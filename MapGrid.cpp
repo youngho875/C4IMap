@@ -30,6 +30,7 @@ CDisplayProjection *GridProjection(const CMapGridSettings &settings)
     }
     return &projection;
 }
+
 double Number(const std::string &text, double fallback)
 {
     std::istringstream in(text);
@@ -37,6 +38,7 @@ double Number(const std::string &text, double fallback)
     double value;
     return (in >> value) && in.peek() == EOF && std::isfinite(value) ? value : fallback;
 }
+
 std::string Text(double value)
 {
     std::ostringstream out;
@@ -125,7 +127,8 @@ bool CMapGridSettings::Save() const
 
 CMapGridSettings &MapGridSettings()
 {
-    static CMapGridSettings settings = [] {
+    static CMapGridSettings settings = [] 
+    {
         CMapGridSettings value;
         value.Load();
         return value;

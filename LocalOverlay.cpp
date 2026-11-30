@@ -38,6 +38,7 @@ struct OverlayClipboardObject
     CLocalOverlay::Style style;
     CLocalOverlay::Geometry geometry;
 };
+
 std::string GeometryText(const CLocalOverlay::Geometry &geometry)
 {
     std::ostringstream text;
@@ -47,10 +48,12 @@ std::string GeometryText(const CLocalOverlay::Geometry &geometry)
         text << geometry.x[n] << " " << geometry.y[n] << " ";
     return text.str();
 }
+
 UINT OverlayClipboardFormat()
 {
     return RegisterClipboardFormat(_T("C4IMap.OverlayObject.GeoDCWorld.v4"));
 }
+
 struct OverlayCoordinateRestore
 {
   public:
@@ -105,13 +108,16 @@ struct CLocalOverlay::Impl
 
     void SelectUnit(int index, bool select)
     {
-        if (index < 0 || index >= (int)items.size()) return;
+        if (index < 0 || index >= (int)items.size()) 
+            return;
         const auto& item = items[index];
         for (int n = 0; n < (int)items.size(); ++n)
             if (n == index || (item.group && items[n].layer == item.layer && items[n].group == item.group))
             {
-                if (select) selection.insert(n);
-                else selection.erase(n);
+                if (select)
+                    selection.insert(n);
+                else 
+                    selection.erase(n);
             }
     }
 
@@ -316,7 +322,8 @@ bool CLocalOverlay::Begin(CPoint pt, CCoordMgr *c, UINT flags)
     if (p->tool == Pan)
     {
         // Space keeps normal map panning available while editing overlay objects.
-        if (GetKeyState(VK_SPACE) & 0x8000) return false;
+        if (GetKeyState(VK_SPACE) & 0x8000)
+            return false;
         const bool control = (flags & MK_CONTROL) != 0;
         auto layer = std::find_if(p->layers.begin(), p->layers.end(), [&](const Impl::Layer &l) {
             return l.id == p->active && l.visible;
@@ -418,7 +425,8 @@ bool CLocalOverlay::Begin(CPoint pt, CCoordMgr *c, UINT flags)
             {
                 const bool hasItems = std::any_of(p->items.begin(), p->items.end(),
                     [&](const Impl::Item& item) { return item.layer == p->active; });
-                if (!hasItems) return false;
+                if (!hasItems) 
+                    return false;
                 p->selectionBeforeBox = oldSelection;
                 p->selection = control ? oldSelection : std::set<int>();
                 p->selected = p->selection.empty() ? -1 : *p->selection.rbegin();
@@ -477,7 +485,8 @@ bool CLocalOverlay::Begin(CPoint pt, CCoordMgr *c, UINT flags)
 
 bool CLocalOverlay::Move(CPoint pt, CCoordMgr *c)
 {
-    if (p->selectionClick) return true;
+    if (p->selectionClick)
+        return true;
     if (p->boxing)
     {
         p->boxEnd = pt;
@@ -545,8 +554,7 @@ bool CLocalOverlay::Move(CPoint pt, CCoordMgr *c)
     {
         auto &geometry = p->pending.geometry;
         double sx, sy;
-        c->WorldXY2ScreenXY(geometry.x[geometry.count - 1], geometry.y[geometry.count - 1], &sx,
-                            &sy);
+        c->WorldXY2ScreenXY(geometry.x[geometry.count - 1], geometry.y[geometry.count - 1], &sx, &sy);
         if (hypot(pt.x - sx, pt.y - sy) >= 2)
         {
             int n = (std::min)(geometry.count, 511);
@@ -588,9 +596,11 @@ bool CLocalOverlay::End(CPoint pt, CCoordMgr *c)
             for (int index = 0; index < (int)p->items.size(); ++index)
             {
                 const auto& item = p->items[index];
-                if (item.layer != p->active) continue;
+                if (item.layer != p->active)
+                    continue;
                 double x1, y1, x2, y2;
-                if (!Impl::Screen(item, c, x1, y1, x2, y2)) continue;
+                if (!Impl::Screen(item, c, x1, y1, x2, y2))
+                    continue;
                 double cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
                 double rx = fabs(x2 - x1) / 2, ry = fabs(y2 - y1) / 2;
                 if (item.style.rotation % 2) std::swap(rx, ry);
@@ -626,7 +636,8 @@ bool CLocalOverlay::End(CPoint pt, CCoordMgr *c)
                         double u, v, w, z;
                         if (!Impl::Screen(other, c, u, v, w, z))
                             continue;
-                        auto transform = [&](double &x, double &y) {
+                        auto transform = [&](double &x, double &y) 
+                        {
                             x = p->handle < 0 || fabs(bx - ax) < 1e-6
                                     ? x + nx - ax
                                     : nx + (x - ax) * (mx - nx) / (bx - ax);
@@ -675,7 +686,8 @@ void CLocalOverlay::Draw(CDC *dc, CCoordMgr *c)
     OVERLAY::Point::g_pCoord = NULL;
     OverlayCoordinateRestore restore{previous};
 
-    auto draw = [&](const Impl::Item &item) {
+    auto draw = [&](const Impl::Item &item) 
+    {
         double x1, y1, x2, y2;
         c->WorldXY2ScreenXY(item.x1, item.y1, &x1, &y1);
         c->WorldXY2ScreenXY(item.x2, item.y2, &x2, &y2);
@@ -832,6 +844,7 @@ bool CLocalOverlay::Save(LPCTSTR path, CString &error) const
 
     return true;
 }
+
 bool CLocalOverlay::Load(LPCTSTR path, CString &error)
 {
     std::string bytes;
@@ -884,13 +897,15 @@ bool CLocalOverlay::Load(LPCTSTR path, CString &error)
     std::vector<Impl::Item> items;
     std::vector<Impl::Layer> layers;
     int next = 1, active = 0;
-    auto number = [](CPLXMLNode *n, const char *key, double &v) {
+    auto number = [](CPLXMLNode *n, const char *key, double &v) 
+    {
         const char *s = CPLGetXMLValue(n, key, "");
         std::istringstream in(s);
         in.imbue(std::locale::classic());
         return bool(in >> v) && in.peek() == EOF && std::isfinite(v);
     };
-    auto objects = [&](CPLXMLNode *parent, int layer) {
+    auto objects = [&](CPLXMLNode *parent, int layer) 
+    {
         for (auto n = parent->psChild; n; n = n->psNext)
         {
             if (n->eType != CXT_Element)
@@ -1517,9 +1532,10 @@ bool CLocalOverlay::Arrange(int operation, CCoordMgr *coord)
                 entries.push_back({p->items[n], p->selection.count(n) != 0});
             }
         if (operation < 2)
-            std::stable_partition(entries.begin(), entries.end(), [&](const auto &e) {
-                return operation == 0 ? !e.second : e.second;
-            });
+            std::stable_partition(entries.begin(), entries.end(), [&](const auto &e) 
+                {
+                    return operation == 0 ? !e.second : e.second;
+                });
         else if (operation == 2)
         {
             for (int n = (int)entries.size() - 2; n >= 0; --n)
@@ -1644,23 +1660,34 @@ bool CLocalOverlay::GroupSelection(bool ungroup)
 std::string CLocalOverlay::SyncObjects(CCoordMgr* coord) const
 {
     CPLJSONArray objects;
-    if(!coord) return objects.Format(CPLJSONObject::PrettyFormat::Plain);
-    auto point=[coord](double x,double y) {
+    if(!coord) 
+        return objects.Format(CPLJSONObject::PrettyFormat::Plain);
+    auto point=[coord](double x,double y) 
+    {
         double sx,sy,lon=0,lat=0;
         coord->WorldXY2ScreenXY(x,y,&sx,&sy);
         CPLJSONArray result;
-        if(MapScreenLonLat(coord,sx,sy,lon,lat)){result.Add(lon);result.Add(lat);}
+        if(MapScreenLonLat(coord,sx,sy,lon,lat))
+        {
+            result.Add(lon);
+            result.Add(lat);
+        }
         return result;
     };
     size_t index=0;
     for(const auto& item:p->items)
     {
-        CPLJSONObject object;object.Add("id",std::to_string(index++));
+        CPLJSONObject object;
+        object.Add("id",std::to_string(index++));
         object.Add("layer",item.layer);object.Add("type",item.type);
-        object.Add("start",point(item.x1,item.y1));object.Add("end",point(item.x2,item.y2));
+        object.Add("start",point(item.x1,item.y1));
+        object.Add("end",point(item.x2,item.y2));
+
         CPLJSONArray points;
-        for(int n=0;n<item.geometry.count;++n)points.Add(point(item.geometry.x[n],item.geometry.y[n]));
+        for(int n=0;n<item.geometry.count;++n)
+            points.Add(point(item.geometry.x[n],item.geometry.y[n]));
         object.Add("points",points);
+
         CPLJSONObject style;
         style.Add("lineColor",static_cast<double>(item.style.lineColor));
         style.Add("fillColor",static_cast<double>(item.style.fillColor));

@@ -92,6 +92,7 @@ void Arrow(Gdiplus::Graphics &g, int kind, float x, float y, float angle,
         g.DrawPath(&pen, &path);
     g.Restore(state);
 }
+
 void Text(Gdiplus::Graphics &g, const Gdiplus::RectF &box, const CLocalOverlay::Style &s)
 {
     if (!s.text[0])

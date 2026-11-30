@@ -24,6 +24,7 @@ COverlayStyleDialog::COverlayStyleDialog(const CLocalOverlay::Style &style, bool
     : CModelessDialog((UINT)0, parent), value(style), selectedObject(selected)
 {
 }
+
 bool COverlayStyleDialog::Show(std::function<void(COverlayStyleDialog&)> accepted)
 {
     DialogLayout layout{};
@@ -32,15 +33,19 @@ bool COverlayStyleDialog::Show(std::function<void(COverlayStyleDialog&)> accepte
     layout.dialog.cy = 245;
     return OpenTemplate(&layout.dialog, m_pParentWnd, [this, accepted]() { if (accepted) accepted(*this); });
 }
+
 CLocalOverlay::Style COverlayStyleDialog::Style() const
 {
     return value;
 }
+
 BOOL COverlayStyleDialog::OnInitDialog()
 {
     CModelessDialog::OnInitDialog();
+
     SetWindowText(_T("도형 속성 - 확인 시 현재 선택에 적용"));
-    auto box = [&](int l, int t, int r, int b) {
+    auto box = [&](int l, int t, int r, int b) 
+    {
         CRect rc(l, t, r, b);
         MapDialogRect(&rc);
         return rc;
@@ -64,6 +69,7 @@ BOOL COverlayStyleDialog::OnInitDialog()
     width.Create(child | WS_BORDER | ES_AUTOHSCROLL, box(170, 88, 310, 104), this, 51012);
     lineOpacity.Create(child | WS_BORDER | ES_AUTOHSCROLL, box(170, 111, 310, 127), this, 51013);
     fillOpacity.Create(child | WS_BORDER | ES_AUTOHSCROLL, box(170, 134, 310, 150), this, 51014);
+
     CString s;
     s.Format(_T("%.2f"), value.width);
     width.SetWindowText(s);
@@ -87,7 +93,8 @@ BOOL COverlayStyleDialog::OnInitDialog()
 }
 void COverlayStyleDialog::UpdateColors()
 {
-    auto label = [](CButton &button, const TCHAR *title, COLORREF color) {
+    auto label = [](CButton &button, const TCHAR *title, COLORREF color) 
+    {
         CString s;
         s.Format(_T("%s #%02X%02X%02X"), title, GetRValue(color), GetGValue(color),
                  GetBValue(color));
@@ -97,6 +104,7 @@ void COverlayStyleDialog::UpdateColors()
     label(fillColor, _T("채움"), value.fillColor);
     label(patternColor, _T("패턴"), value.patternColor);
 }
+
 void COverlayStyleDialog::OnColor(UINT id)
 {
     COLORREF &color = id == LineColor ? value.lineColor
@@ -108,9 +116,11 @@ void COverlayStyleDialog::OnColor(UINT id)
         UpdateColors();
     });
 }
+
 void COverlayStyleDialog::OnOK()
 {
-    auto number = [&](CEdit &edit, double &out) {
+    auto number = [&](CEdit &edit, double &out) 
+    {
         CString s;
         edit.GetWindowText(s);
         s.Trim();
@@ -139,5 +149,6 @@ void COverlayStyleDialog::OnOK()
     }
     if (!CLocalOverlay::ValidStyle(value))
         return;
+
     CModelessDialog::OnOK();
 }

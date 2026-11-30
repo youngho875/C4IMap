@@ -14,6 +14,7 @@ struct LocationDialogTemplate
 };
 #pragma pack(pop)
 } // namespace
+
 CAnalysisLocationDialog::CAnalysisLocationDialog(CWnd *parent) : CModelessDialog()
 {
     m_pParentWnd = parent;
@@ -26,10 +27,12 @@ bool CAnalysisLocationDialog::Show(std::function<void(CAnalysisLocationDialog&)>
     layout.dialog.cy = 115;
     return OpenTemplate(&layout.dialog, m_pParentWnd, [this, accepted]() { if (accepted) accepted(*this); });
 }
+
 BOOL CAnalysisLocationDialog::OnInitDialog()
 {
     CModelessDialog::OnInitDialog();
     SetWindowText(_T("지점 입력 (WGS84 십진 도)"));
+
     CRect area;
     GetClientRect(&area);
     int width = area.Width();
@@ -51,6 +54,7 @@ BOOL CAnalysisLocationDialog::OnInitDialog()
     CenterWindow();
     return TRUE;
 }
+
 void CAnalysisLocationDialog::OnOK()
 {
     CString lon, lat;
@@ -70,6 +74,7 @@ void CAnalysisLocationDialog::OnOK()
     location = {x, y};
     CModelessDialog::OnOK();
 }
+
 AnalysisPoint CAnalysisLocationDialog::Location() const
 {
     return location;

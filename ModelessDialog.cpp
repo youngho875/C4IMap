@@ -4,6 +4,7 @@
 #include <shlwapi.h>
 #include <vector>
 #pragma comment(lib, "shlwapi.lib")
+
 BEGIN_MESSAGE_MAP(CModelessDialog, CDialogEx)
     ON_WM_CLOSE()
 END_MESSAGE_MAP()
@@ -135,7 +136,8 @@ public:
         const DWORD child = WS_CHILD | WS_VISIBLE | WS_TABSTOP;
         CRect rc;
         GetClientRect(&rc);
-        const int width = rc.Width(), height = rc.Height();
+        const int width = rc.Width();
+        const int height = rc.Height();
         directory.Create(child | WS_BORDER | ES_AUTOHSCROLL, CRect(12,12,width-152,37),this,100);
         up.Create(_T("상위 폴더"),child,CRect(width-145,12,width-75,37),this,101);
         go.Create(_T("이동"),child,CRect(width-70,12,width-12,37),this,102);
@@ -175,7 +177,8 @@ public:
         }
         if(path.IsEmpty()||!PathIsDirectory(path))
         {
-            TCHAR current[MAX_PATH];GetCurrentDirectory(MAX_PATH,current);
+            TCHAR current[MAX_PATH];
+            GetCurrentDirectory(MAX_PATH,current);
             path=current;
         }
         directory.SetWindowText(path);
@@ -230,6 +233,7 @@ public:
                     }
                     else 
                         OnOK();
+
                     *result=0;
                     return TRUE;
                 }
@@ -244,7 +248,7 @@ public:
         if(folder)
         {
             int selected=list.GetNextItem(-1,LVNI_SELECTED);
-            if(selected>=0&&selected<(int)names.size()&&directories[selected])
+            if(selected>=0 && selected<(int)names.size()&&directories[selected])
                 path+=_T("\\")+names[selected];
         }
         else
@@ -260,7 +264,7 @@ public:
             {
                 const int index=filters.GetCurSel();
                 CString pattern=index>=0?patterns[index]:_T("*.*");
-                if(pattern.Left(2)==_T("*.")&&pattern.Find(';')<0&&pattern.Mid(2).Find('*')<0)
+                if(pattern.Left(2)==_T("*.") && pattern.Find(';')<0 && pattern.Mid(2).Find('*')<0)
                 {
                     CString extension=PathFindExtension(path),wanted=pattern.Mid(1);
                     if(extension.CompareNoCase(wanted)!=0)
@@ -281,7 +285,7 @@ public:
             AfxMessageBox(_T("선택한 경로가 존재하지 않거나 형식이 맞지 않습니다."));
             return;
         }
-        if(!folder&&!opening&&GetFileAttributes(path)!=INVALID_FILE_ATTRIBUTES&&
+        if(!folder&&!opening && GetFileAttributes(path)!=INVALID_FILE_ATTRIBUTES && 
             AfxMessageBox(path+_T("\n덮어쓰시겠습니까?"),MB_YESNO|MB_ICONQUESTION)!=IDYES)
             return;
         auto complete=callback;
@@ -303,14 +307,17 @@ public:
     CStatic labels[3]; CButton accept,cancel;
     BOOL OnInitDialog() override
     {
-        CModelessDialog::OnInitDialog();SetWindowText(_T("색상 설정 (RGB)"));
+        CModelessDialog::OnInitDialog();
+        
+        SetWindowText(_T("색상 설정 (RGB)"));
         const TCHAR* names[]={_T("빨강 (0~255)"),_T("초록 (0~255)"),_T("파랑 (0~255)")};
         int values[]={GetRValue(value),GetGValue(value),GetBValue(value)};
         for(int i=0;i<3;++i)
         {
             labels[i].Create(names[i],WS_CHILD|WS_VISIBLE,CRect(12,15+i*35,130,40+i*35),this);
             channels[i].Create(WS_CHILD|WS_VISIBLE|WS_BORDER|WS_TABSTOP|ES_NUMBER,CRect(140,12+i*35,220,38+i*35),this,200+i);
-            CString number;number.Format(_T("%d"),values[i]);channels[i].SetWindowText(number);
+            CString number;
+            number.Format(_T("%d"),values[i]);channels[i].SetWindowText(number);
         }
         accept.Create(_T("확인"),WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_DEFPUSHBUTTON,CRect(50,125,125,155),this,IDOK);
         cancel.Create(_T("취소"),WS_CHILD|WS_VISIBLE|WS_TABSTOP,CRect(135,125,210,155),this,IDCANCEL);

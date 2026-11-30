@@ -126,7 +126,8 @@ bool OverlayXmlFormat::Encode(const std::string& legacy, std::string& xml)
             for (const auto& mapping : mappings)
             {
                 auto child = CPLGetXMLNode(shape, mapping.tag);
-                if (!child) child = CPLCreateXMLNode(shape, CXT_Element, mapping.tag);
+                if (!child) 
+                    child = CPLCreateXMLNode(shape, CXT_Element, mapping.tag);
                 Copy(item, mapping.oldName, child, mapping.name);
                 if (!strcmp(mapping.oldName, "points"))
                 {
@@ -161,10 +162,14 @@ bool OverlayXmlFormat::Decode(const std::string& xml, std::string& legacy)
 {
     Tree source(CPLParseXMLString(xml.c_str()), CPLDestroyXMLNode);
     auto root = Root(source.get(), "ovd");
-    if (!root) { legacy = xml; return true; } // Existing version 1..4 files.
+    if (!root) 
+    { 
+        legacy = xml; return true; 
+    } // Existing version 1..4 files.
     if (strcmp(CPLGetXMLValue(root, "format", ""), "C4IMap-XMLControl") ||
         strcmp(CPLGetXMLValue(root, "version", ""), "1") ||
-        strcmp(CPLGetXMLValue(root, "coordinates", ""), "GeoDC-world")) return false;
+        strcmp(CPLGetXMLValue(root, "coordinates", ""), "GeoDC-world")) 
+        return false;
     Tree result(CPLCreateXMLNode(nullptr, CXT_Element, "C4IMapOverlay"), CPLDestroyXMLNode);
     auto old = result.get();
     Attr(old, "version", "4");
@@ -225,10 +230,14 @@ std::string OverlayXmlFormat::EscapeAttributeWhitespace(const std::string& xml)
             if (!quote) quote = c;
             else if (quote == c) quote = 0;
         }
-        if (!quote && c == '>') tag = false;
-        if (quote && c == '\n') result += "&#10;";
-        else if (quote && c == '\r') result += "&#13;";
-        else if (quote && c == '\t') result += "&#9;";
+        if (!quote && c == '>') 
+            tag = false;
+        if (quote && c == '\n') 
+            result += "&#10;";
+        else if (quote && c == '\r') 
+            result += "&#13;";
+        else if (quote && c == '\t') 
+            result += "&#9;";
         else result += c;
     }
     return result;

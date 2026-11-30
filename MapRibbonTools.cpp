@@ -62,7 +62,8 @@ bool CMapSearchJob::Intersects(const MapSearchFeature& feature, const MapSearchQ
     r.NormalizeRect();
     const double rx = (std::max)(1., r.Width() / 2.), ry = (std::max)(1., r.Height() / 2.);
     const double cx = (r.left + r.right) / 2., cy = (r.top + r.bottom) / 2.;
-    auto inside = [&](CPoint p) {
+    auto inside = [&](CPoint p) 
+    {
         if (!q.ellipse) 
             return p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
         return pow((p.x-cx)/rx,2) + pow((p.y-cy)/ry,2) <= 1;
@@ -103,7 +104,7 @@ bool CMapSearchJob::Intersects(const MapSearchFeature& feature, const MapSearchQ
                         hi=(std::min)(hi,t);
                     return lo<=hi;
                 };
-                if (clip(-dx,a.x-r.left)&&clip(dx,r.right-a.x)&&clip(-dy,a.y-r.top)&&clip(dy,r.bottom-a.y))
+                if (clip(-dx,a.x-r.left) && clip(dx,r.right-a.x) && clip(-dy,a.y-r.top) && clip(dy,r.bottom-a.y))
                     return true;
             }
             if (feature.kind == 2 && ((a.y>cy)!=(b.y>cy)) && cx < a.x+(cy-a.y)*dx/dy)
@@ -117,21 +118,24 @@ bool CMapSearchJob::Intersects(const MapSearchFeature& feature, const MapSearchQ
 void CMapSearchJob::Start(std::vector<MapSearchFeature> features, const MapSearchQuery& query)
 {
     Cancel();
-    auto state=m_state; state->busy=true;
-    std::thread([state,features=std::move(features),query]() mutable {
+    auto state=m_state; 
+    state->busy=true;
+    std::thread([state,features=std::move(features),query]() mutable 
+    {
         MapSearchReply reply;
         try
         {
             using Dataset=std::shared_ptr<GDALDataset>;
             std::map<CString,Dataset> datasets;
             std::set<CString> seen;
-            CString needle=query.text; needle.MakeLower();
+            CString needle=query.text; 
+            needle.MakeLower();
             unsigned failures=0;
             for(auto& feature:features)
             {
                 if(state->cancelled) 
                     return;
-                if(!query.layer.IsEmpty()&&feature.layer!=query.layer)
+                if(!query.layer.IsEmpty() && feature.layer!=query.layer)
                     continue;
                 if(!Intersects(feature,query))
                     continue;
@@ -151,7 +155,8 @@ void CMapSearchJob::Start(std::vector<MapSearchFeature> features, const MapSearc
                         ++failures;
                         continue;
                     }
-                    feature.fields.clear();feature.values.clear();
+                    feature.fields.clear();
+                    feature.values.clear();
                     for(int i=0;i<f->GetFieldCount();++i)
                     {
                         feature.fields.push_back(MapSearchUtf8(f->GetFieldDefnRef(i)->GetNameRef()));
@@ -159,18 +164,22 @@ void CMapSearchJob::Start(std::vector<MapSearchFeature> features, const MapSearc
                     }
                 }
                 bool match=needle.IsEmpty();
-                for(size_t i=0;!match&&i<feature.values.size();++i)
+                for(size_t i=0;!match && i<feature.values.size();++i)
                 {
-                    if(!query.field.IsEmpty()&&(i>=feature.fields.size()||feature.fields[i]!=query.field))
+                    if(!query.field.IsEmpty() && (i>=feature.fields.size() || feature.fields[i]!=query.field))
                         continue;
                     CString value=feature.values[i];value.MakeLower();match=value.Find(needle)>=0;
                 }
                 if(!match)
                     continue;
                 CString key=feature.layer+_T("|")+feature.path+_T("|")+feature.identity;
-                if(feature.identity.IsEmpty()) { for(auto& v:feature.values)key+=_T("|")+v; }
+                if(feature.identity.IsEmpty()) 
+                {
+                    for(auto& v:feature.values)
+                        key+=_T("|")+v; 
+                }
                 // Tile fragments with a stable feature identity are reported once.
-                if(!feature.identity.IsEmpty()&&!seen.insert(key).second)
+                if(!feature.identity.IsEmpty() && !seen.insert(key).second)
                     continue;
                 reply.features.push_back(std::move(feature));
                 if(reply.features.size()>=5000)
@@ -216,16 +225,19 @@ bool CMapImageAdjustment::Capture(CDC* dc,int width,int height,CImage& image)
 {
     if(!dc||width<=0||height<=0)
         return false;
-    if(!image.IsNull()&&(image.GetWidth()!=width||image.GetHeight()!=height))
+    if(!image.IsNull() && (image.GetWidth()!=width || image.GetHeight()!=height))
         image.Destroy();
-    if(image.IsNull()&&!image.Create(width,-height,32))
+    if(image.IsNull() && !image.Create(width,-height,32))
         return false;
-    HDC target=image.GetDC();BOOL ok=::BitBlt(target,0,0,width,height,dc->GetSafeHdc(),0,0,SRCCOPY);image.ReleaseDC();return ok!=FALSE;
+    HDC target=image.GetDC();
+    BOOL ok=::BitBlt(target,0,0,width,height,dc->GetSafeHdc(),0,0,SRCCOPY);
+    image.ReleaseDC();
+    return ok!=FALSE;
 }
 
 bool CMapImageAdjustment::Apply(CDC* dc,int width,int height,int brightness,int contrast)
 {
-    if(brightness==0&&contrast==0)
+    if(brightness==0 && contrast==0)
         return true;
     if(!Capture(dc,width,height,m_image))
         return false;
@@ -238,7 +250,8 @@ bool CMapImageAdjustment::Apply(CDC* dc,int width,int height,int brightness,int 
                 row[x*4+c]=table[row[x*4+c]];
     }
     HDC source=m_image.GetDC();
-    BOOL ok=::BitBlt(dc->GetSafeHdc(),0,0,width,height,source,0,0,SRCCOPY);m_image.ReleaseDC();
+    BOOL ok=::BitBlt(dc->GetSafeHdc(),0,0,width,height,source,0,0,SRCCOPY);
+    m_image.ReleaseDC();
     return ok!=FALSE;
 }
 
@@ -287,13 +300,15 @@ void MapSearchDraw(CDC* dc,CCoordMgr* coord,const std::vector<MapSearchFeature>&
 {
     if(!dc||!coord)
         return;
-    CPen pen(PS_SOLID,3,color);auto old=dc->SelectObject(&pen);auto brush=dc->SelectStockObject(NULL_BRUSH);
+    CPen pen(PS_SOLID,3,color);
+    auto old=dc->SelectObject(&pen);
+    auto brush=dc->SelectStockObject(NULL_BRUSH);
     for(const auto& f:features)
     {
         size_t offset=0;
         for(int count:f.parts)
         {
-            if(count<0||offset+count>f.world.size())
+            if(count<0 || offset+count>f.world.size())
                 break;
             std::vector<POINT> points;
             for(int i=0;i<count;++i)
@@ -301,7 +316,7 @@ void MapSearchDraw(CDC* dc,CCoordMgr* coord,const std::vector<MapSearchFeature>&
                 double x,y;
                 auto p=f.world[offset+i];
                 coord->WorldXY2ScreenXY(p.x,p.y,&x,&y);
-                if(std::isfinite(x)&&std::isfinite(y))
+                if(std::isfinite(x) && std::isfinite(y))
                     points.push_back({(LONG)std::clamp(x,-1e7,1e7),(LONG)std::clamp(y,-1e7,1e7)});
             }
             if(f.kind==0)
@@ -312,7 +327,8 @@ void MapSearchDraw(CDC* dc,CCoordMgr* coord,const std::vector<MapSearchFeature>&
             else if(points.size()>1)
             {
                 if(f.kind==2)
-                    points.push_back(points.front());dc->Polyline(points.data(),(int)points.size());
+                    points.push_back(points.front());
+                dc->Polyline(points.data(),(int)points.size());
             }
             offset+=count;
         }
@@ -327,14 +343,18 @@ COLORREF MapSearchSelectionColor(bool identified)
 }
 bool MapSearchFocus(const MapSearchFeature& feature, MapSearchPoint& center)
 {
-    if (feature.world.empty()) return false;
+    if (feature.world.empty()) 
+        return false;
     double left=feature.world[0].x, right=left, bottom=feature.world[0].y, top=bottom;
     for (const auto& point : feature.world)
     {
-        if (!std::isfinite(point.x) || !std::isfinite(point.y)) return false;
-        left=(std::min)(left,point.x); right=(std::max)(right,point.x);
-        bottom=(std::min)(bottom,point.y); top=(std::max)(top,point.y);
+        if (!std::isfinite(point.x) || !std::isfinite(point.y)) 
+            return false;
+        left=(std::min)(left,point.x); 
+        right=(std::max)(right,point.x);
+        bottom=(std::min)(bottom,point.y);
+        top=(std::max)(top,point.y);
     }
-    center={left/2+right/2,bottom/2+top/2};
+    center={left/2+right/2, bottom/2+top/2};
     return std::isfinite(center.x) && std::isfinite(center.y);
 }

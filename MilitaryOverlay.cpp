@@ -57,7 +57,7 @@ bool CMilitaryOverlay::Impl::Prepare(MilitaryItem& item,CCoordMgr* coord,std::ve
     {
         double x,y;
         coord->WorldLonLat2ScreenXY(gp.lon,gp.lat,&x,&y,coord->m_fCenterX,coord->m_fCenterY,coord->m_fScale);
-        if(!std::isfinite(x)||!std::isfinite(y))
+        if(!std::isfinite(x) || !std::isfinite(y))
             return false;
         pts.emplace_back((float)x,(float)y);
     }
@@ -133,7 +133,10 @@ bool CMilitaryOverlay::Impl::Restore(const MilitaryHistoryState& state)
         modified = true;
         return true;
     }
-    catch (CException* error) { error->Delete(); }
+    catch (CException* error) 
+    {
+        error->Delete(); 
+    }
     return false;
 }
 
@@ -312,7 +315,7 @@ void CMilitaryOverlay::Draw(CDC* dc,CCoordMgr* coord,const CLocalOverlay& layers
             return;
         const auto state=graphics.Save();
         const INT_PTR required=item.m_piSym->CountAnchorPoints(0,(INT_PTR)points.size());
-        if((required>0 && points.size()>=(size_t)required)||(required<0 && points.size()>=(size_t)-required))
+        if((required>0 && points.size()>=(size_t)required) || (required<0 && points.size()>=(size_t)-required))
             item.Draw(&graphics,points.data(),(INT_PTR)points.size(),1.0);
         else if(points.size()>1)
             graphics.DrawLines(&pen,points.data(),(INT)points.size());
@@ -352,7 +355,8 @@ void CMilitaryOverlay::DrawSelection(CDC* dc,CCoordMgr* coord,const CLocalOverla
         graphics.DrawRectangle(&outline,box);
         if(hasCombined)
         {
-            Gdiplus::RectF united;Gdiplus::RectF::Union(united,combined,box);
+            Gdiplus::RectF united;
+            Gdiplus::RectF::Union(united,combined,box);
             combined=united;
         }
         else
@@ -558,7 +562,8 @@ bool CMilitaryOverlay::Up()
                     p->SelectUnit(box.index,true);
         }
     }
-    if (p->dragging) p->CommitChange();
+    if (p->dragging) 
+        p->CommitChange();
     p->consumed=false;
     p->dragging=false;
     p->boxing=false;
@@ -600,7 +605,9 @@ void CMilitaryOverlay::CancelGesture()
     if(p->boxing)
         p->selection=p->selectionBefore;
     p->dragging=p->boxing=p->consumed=false;
-    p->original.clear();p->boxes.clear();p->selectionBefore.clear();
+    p->original.clear();
+    p->boxes.clear();
+    p->selectionBefore.clear();
     p->UpdatePrimary();
 }
 
@@ -608,7 +615,8 @@ void CMilitaryOverlay::Cancel()
 {
     CancelGesture();
     p->adding.reset();
-    p->selection.clear();p->selected=-1;
+    p->selection.clear();
+    p->selected=-1;
     p->selectionMode=false;
 }
 
@@ -764,7 +772,8 @@ bool CMilitaryOverlay::Save(const CString& path, CString& error) const
         if (!root || _bstr_t(root->nodeName) != _bstr_t("ovd"))
             AfxThrowArchiveException(CArchiveException::badSchema);
         auto previous = root->selectSingleNode(_bstr_t("iov"));
-        if (previous) root->removeChild(previous);
+        if (previous) 
+            root->removeChild(previous);
         auto symbols = document->createElement(_bstr_t("iov"));
         symbols->setAttribute(_bstr_t("coordinates"), _variant_t("WGS84"));
         root->appendChild(symbols);
@@ -943,7 +952,8 @@ bool CMilitaryOverlay::Load(const CString& path,CString& error)
     }
     try
     {
-        if(!p->Ready()) AfxThrowArchiveException(CArchiveException::badSchema);
+        if(!p->Ready()) 
+            AfxThrowArchiveException(CArchiveException::badSchema);
         CFile file(path+_T(".warsym"),CFile::modeRead|CFile::shareDenyWrite);
         CArchive archive(&file,CArchive::load);
         DWORD magic,count;
@@ -990,7 +1000,8 @@ bool CMilitaryOverlay::Load(const CString& path,CString& error)
         }
         archive.Close();
         file.Close();
-        Cancel();p->ResetHistory();
+        Cancel();
+        p->ResetHistory();
         p->items.swap(loaded);
         p->nextGroup=nextGroup;
         p->modified=false;
@@ -1041,9 +1052,13 @@ std::string CMilitaryOverlay::SyncObjects(CCoordMgr*) const
         CPLJSONArray points;
         for(const auto& point:item->points)
         {
-            CPLJSONArray pair;pair.Add(point.lon);pair.Add(point.lat);points.Add(pair);
+            CPLJSONArray pair;
+            pair.Add(point.lon);
+            pair.Add(point.lat);
+            points.Add(pair);
         }
-        object.Add("points",points);objects.Add(object);
+        object.Add("points",points);
+        objects.Add(object);
     }
     return objects.Format(CPLJSONObject::PrettyFormat::Plain);
 }

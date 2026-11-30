@@ -2,6 +2,7 @@
 #include "AppPaths.h"
 #include "TerrainTileLayer.h"
 #include "MapBuildOptions.h"
+
 void CTerrainTileLayer::Trace(const char *text)
 {
     WCHAR path[32768] = {0};

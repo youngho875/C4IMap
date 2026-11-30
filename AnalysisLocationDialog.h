@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "ModelessDialog.h"
 #include "MapAnalysis.h"
+
 #pragma pack(push, 8)
 class CAnalysisLocationDialog : public CModelessDialog
 {

@@ -1219,10 +1219,12 @@ CMapSources &MapSources()
     static CMapSources source;
     return source;
 }
+
 CMapSources::CMapSources() : p(new Impl)
 {
     GDALAllRegister();
 }
+
 CMapSources::~CMapSources()
 {
     delete p;
@@ -1593,14 +1595,17 @@ bool CMapSources::Identify(CPoint point, CCoordMgr *c, CString &title, std::vect
 #endif
     return false;
 }
+
 bool CMapSources::IdentifyPending() const
 {
     return p->identify.Pending();
 }
+
 void CMapSources::CancelIdentify()
 {
     p->identify.Cancel();
 }
+
 bool CMapSources::PollIdentify(CString &title, std::vector<CString> &fields,
                                std::vector<CString> &values)
 {
@@ -1616,6 +1621,7 @@ bool CMapSources::PollIdentify(CString &title, std::vector<CString> &fields,
         values.push_back(ST(value));
     return true;
 }
+
 bool CMapSources::Enabled(const MapSourceLayer &l)
 {
     return Allowed(l);
@@ -1836,6 +1842,7 @@ private:
         CheckDlgButton(7250, s.visual ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(7251, s.recursive ? BST_CHECKED : BST_UNCHECKED);
     }
+
     bool Apply()
     {
         if (selected < 0)
@@ -1955,7 +1962,8 @@ private:
                 return TRUE;
             CString path = owner.Path();
             ModelessDialogs::File(this, false, path, _T("지도 정의 XML (*.xml)|*.xml||"),
-                [this](CString path, UINT) {
+                [this](CString path, UINT) 
+                {
                     CString err;
                     if (owner.Save(path, data, err) && owner.Load(path, err))
                         SetDlgItemText(7300, _T("XML 저장 및 적용 완료"));
@@ -1965,17 +1973,21 @@ private:
         }
         if (id == OPEN || id == RELOAD)
         {
-            auto load = [this](CString path, UINT) {
+            auto load = [this](CString path, UINT) 
+            {
                 CString err;
                 if (owner.Load(path, err))
                 {
-                    data = owner.Layers(); Fill(); SetDlgItemText(7300, owner.Status());
+                    data = owner.Layers(); Fill(); 
+                    SetDlgItemText(7300, owner.Status());
                 }
                 else AfxMessageBox(err, MB_ICONERROR);
             };
             if (id == OPEN)
                 ModelessDialogs::File(this, true, owner.Path(), _T("지도 정의 XML (*.xml)|*.xml||"), load);
-            else load(owner.Path(), 1);
+            else 
+                load(owner.Path(), 1);
+
             return TRUE;
         }
         return CModelessDialog::OnCommand(wp, lp);
@@ -2004,46 +2016,97 @@ void CMapSources::Configure(CWnd *parent)
 
 void CMapSources::SearchSnapshot(CCoordMgr* coord, std::vector<MapSearchFeature>& features, bool schemaOnly) const
 {
-    if (!coord) return;
+    if (!coord) 
+        return;
     std::vector<std::shared_ptr<Tile>> ready;
     std::vector<MapSourceLayer> sources;
-    { std::lock_guard<std::mutex> lock(p->mutex); ready=p->ready; sources=p->layers; }
+    { 
+        std::lock_guard<std::mutex> lock(p->mutex); 
+        ready=p->ready; sources=p->layers;
+    }
     std::set<CString> schemas;
     for (const auto& tile : ready)
     {
-        if (tile->sourceId >= sources.size() || !sources[tile->sourceId].visual || !Allowed(sources[tile->sourceId])) continue;
+        if (tile->sourceId >= sources.size() || !sources[tile->sourceId].visual || !Allowed(sources[tile->sourceId]))
+            continue;
         for (const auto& object : tile->features)
         {
-            if (features.size() >= 20000) return;
-            if (!object.geometry) continue;
+            if (features.size() >= 20000)
+                return;
+            if (!object.geometry)
+                continue;
+            
             MapSearchFeature f;
             f.layer = ST(sources[tile->sourceId].name);
-            if (f.layer.IsEmpty()) f.layer = ST(object.title);
-            if (schemaOnly && !schemas.insert(f.layer).second) continue;
-            for (const auto& field : object.fields) f.fields.push_back(ST(field));
-            for (const auto& value : object.values) f.values.push_back(ST(value));
+            if (f.layer.IsEmpty()) 
+                f.layer = ST(object.title);
+            if (schemaOnly && !schemas.insert(f.layer).second)
+                continue;
+            for (const auto& field : object.fields) 
+                f.fields.push_back(ST(field));
+            for (const auto& value : object.values) 
+                f.values.push_back(ST(value));
             for (size_t i=0;i<f.fields.size()&&i<f.values.size();++i)
-                if(f.fields[i].CompareNoCase(_T("FID"))==0||f.fields[i].CompareNoCase(_T("id"))==0)f.identity=f.values[i];
-            if (schemaOnly) { features.push_back(std::move(f)); continue; }
-            auto add=[&](double lon,double lat){
+                if(f.fields[i].CompareNoCase(_T("FID"))==0 || f.fields[i].CompareNoCase(_T("id"))==0)
+                    f.identity=f.values[i];
+            if (schemaOnly) 
+            {
+                features.push_back(std::move(f));
+                continue; 
+            }
+            auto add=[&](double lon,double lat)
+            {
                 double x,y;
                 coord->WorldLonLat2ScreenXY(lon,lat,&x,&y,coord->m_fCenterX,coord->m_fCenterY,coord->m_fScale);
-                if(!std::isfinite(x)||!std::isfinite(y))return;
+                if(!std::isfinite(x) || !std::isfinite(y))
+                    return;
                 f.screen.emplace_back((int)(std::max)(-1e7,(std::min)(1e7,x)),(int)(std::max)(-1e7,(std::min)(1e7,y)));
-                MapSearchPoint world;coord->ScreenXY2WorldXY(x,y,&world.x,&world.y);f.world.push_back(world);
+                MapSearchPoint world;
+                coord->ScreenXY2WorldXY(x,y,&world.x,&world.y);f.world.push_back(world);
             };
             std::function<void(const OGRGeometry*)> walk;
-            walk=[&](const OGRGeometry* geometry){
+            walk=[&](const OGRGeometry* geometry)
+            {
                 const auto kind=wkbFlatten(geometry->getGeometryType());
-                if(kind==wkbPoint){auto point=geometry->toPoint();size_t before=f.screen.size();add(point->getX(),point->getY());f.parts.push_back((int)(f.screen.size()-before));}
-                else if(kind==wkbLineString||kind==wkbLinearRing){auto line=geometry->toLineString();size_t before=f.screen.size();for(int i=0;i<line->getNumPoints();++i)add(line->getX(i),line->getY(i));f.parts.push_back((int)(f.screen.size()-before));f.kind=(std::max)(f.kind,1);}
-                else if(kind==wkbPolygon){auto polygon=geometry->toPolygon();if(polygon->getExteriorRing())walk(polygon->getExteriorRing());for(int i=0;i<polygon->getNumInteriorRings();++i)walk(polygon->getInteriorRing(i));f.kind=2;}
-                else if(OGR_GT_IsSubClassOf(kind,wkbGeometryCollection)){auto collection=geometry->toGeometryCollection();for(int i=0;i<collection->getNumGeometries();++i)walk(collection->getGeometryRef(i));}
+                if(kind==wkbPoint)
+                {
+                    auto point=geometry->toPoint();
+                    size_t before=f.screen.size();
+                    add(point->getX(),point->getY());
+                    f.parts.push_back((int)(f.screen.size()-before));
+                }
+                else if(kind==wkbLineString || kind==wkbLinearRing)
+                {
+                    auto line=geometry->toLineString();
+                    size_t before=f.screen.size();
+                    for(int i=0;i<line->getNumPoints();++i)
+                        add(line->getX(i),line->getY(i));
+                    f.parts.push_back((int)(f.screen.size()-before));
+                    f.kind=(std::max)(f.kind,1);
+                }
+                else if(kind==wkbPolygon)
+                {
+                    auto polygon=geometry->toPolygon();
+                    if(polygon->getExteriorRing())
+                        walk(polygon->getExteriorRing());
+                    for(int i=0;i<polygon->getNumInteriorRings();++i)
+                        walk(polygon->getInteriorRing(i));
+                    f.kind=2;
+                }
+                else if(OGR_GT_IsSubClassOf(kind,wkbGeometryCollection))
+                {
+                    auto collection=geometry->toGeometryCollection();
+                    for(int i=0;i<collection->getNumGeometries();++i)
+                        walk(collection->getGeometryRef(i));
+                }
             };
             walk(object.geometry.get());
             CRect view(0,0,coord->m_nDisplayViewWidth,coord->m_nDisplayViewHeight);
-            MapSearchQuery query;query.spatial=true;query.area=view;
-            if(!f.screen.empty()&&CMapSearchJob::Intersects(f,query))features.push_back(std::move(f));
+            MapSearchQuery query;
+            query.spatial=true;
+            query.area=view;
+            if(!f.screen.empty() && CMapSearchJob::Intersects(f,query))
+                features.push_back(std::move(f));
         }
     }
 }

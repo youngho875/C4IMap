@@ -166,6 +166,7 @@ bool ToScreen(AnalysisPoint geo, CCoordMgr *mgr, Gdiplus::PointF &result)
     return true;
 }
 } // namespace
+
 struct CMapAnalysis::Impl
 {
     Mode mode = None;
@@ -320,13 +321,16 @@ void CMapAnalysis::Impl::Compute()
             busy = false;
         });
 }
+
 CMapAnalysis::CMapAnalysis() : p(new Impl)
 {
 }
+
 CMapAnalysis::~CMapAnalysis()
 {
     p->Stop();
 }
+
 void CMapAnalysis::Clear()
 {
     if (p->busy)
@@ -344,12 +348,14 @@ void CMapAnalysis::Clear()
     p->points.clear();
     p->result = AnalysisResult();
 }
+
 void CMapAnalysis::Cancel()
 {
     // Cancellation is asynchronous; join only after the worker acknowledges it.
     p->cancel = true;
     p->collecting = p->hasHover = false;
 }
+
 void CMapAnalysis::Start(Mode mode, const AnalysisSettings &settings)
 {
     Clear();
@@ -357,14 +363,17 @@ void CMapAnalysis::Start(Mode mode, const AnalysisSettings &settings)
     p->mode = mode;
     p->collecting = true;
 }
+
 bool CMapAnalysis::Active() const
 {
     return p->collecting;
 }
+
 bool CMapAnalysis::Busy() const
 {
     return p->busy;
 }
+
 bool CMapAnalysis::Click(CPoint point, CCoordMgr *coord)
 {
     if (!Active())
@@ -374,6 +383,7 @@ bool CMapAnalysis::Click(CPoint point, CCoordMgr *coord)
         Place(geo);
     return true;
 }
+
 bool CMapAnalysis::Place(AnalysisPoint point)
 {
     if (!Active() || !std::isfinite(point.lon) || !std::isfinite(point.lat) ||
@@ -385,6 +395,7 @@ bool CMapAnalysis::Place(AnalysisPoint point)
         Finish();
     return true;
 }
+
 bool CMapAnalysis::Move(CPoint point, CCoordMgr *coord)
 {
     if (!Active())
@@ -392,6 +403,7 @@ bool CMapAnalysis::Move(CPoint point, CCoordMgr *coord)
     p->hasHover = FromScreen(point, coord, p->hover);
     return true;
 }
+
 bool CMapAnalysis::Finish()
 {
     if (!Active())
@@ -407,6 +419,7 @@ bool CMapAnalysis::Finish()
         p->Compute();
     return true;
 }
+
 bool CMapAnalysis::Poll()
 {
     bool changed = false;
@@ -441,6 +454,7 @@ bool CMapAnalysis::Poll()
     }
     return changed;
 }
+
 bool CMapAnalysis::TakeProfile(std::vector<AnalysisProfileSample> &samples)
 {
     if (!p->profileReady)
@@ -449,6 +463,7 @@ bool CMapAnalysis::TakeProfile(std::vector<AnalysisProfileSample> &samples)
     samples = p->result.profile;
     return true;
 }
+
 bool CMapAnalysis::TakeError(CString &error)
 {
     if (!p->errorReady)
@@ -457,6 +472,7 @@ bool CMapAnalysis::TakeError(CString &error)
     error = p->result.text;
     return true;
 }
+
 double CMapAnalysis::Length(AnalysisPoint a, AnalysisPoint b, double *bearing)
 {
     geod_geodesic geodesic;
@@ -467,6 +483,7 @@ double CMapAnalysis::Length(AnalysisPoint a, AnalysisPoint b, double *bearing)
         *bearing = fmod(azimuth + 360, 360);
     return distance;
 }
+
 double CMapAnalysis::PolygonArea(const std::vector<AnalysisPoint> &points)
 {
     geod_geodesic geodesic;
@@ -479,6 +496,7 @@ double CMapAnalysis::PolygonArea(const std::vector<AnalysisPoint> &points)
     geod_polygon_compute(&geodesic, &polygon, 0, 1, &area, nullptr);
     return fabs(area);
 }
+
 AnalysisPoint CMapAnalysis::Destination(AnalysisPoint start, double bearing, double metres)
 {
     geod_geodesic geodesic;
@@ -488,6 +506,7 @@ AnalysisPoint CMapAnalysis::Destination(AnalysisPoint start, double bearing, dou
                 nullptr);
     return result;
 }
+
 void CMapAnalysis::Draw(CDC *dc, CCoordMgr *coord, CRect rect)
 {
     if (!dc || !coord || p->mode == None)
