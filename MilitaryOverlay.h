@@ -38,10 +38,11 @@ public:
     std::string SyncObjects(CCoordMgr* coord) const;
     void MarkSaved();
     void Swap(CMilitaryOverlay& other);
+    void EnsureLayers(CLocalOverlay& overlay);
     bool Save(const CString& path, CString& error) const;
     bool Load(const CString& path, CString& error);
-private:
     bool LoadXml(const CString& path, CString& error, bool& recognized);
+private:
     friend class MilitaryOverlayTests;
     struct Impl;
     Impl* p;

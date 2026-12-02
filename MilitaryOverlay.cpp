@@ -57,7 +57,7 @@ bool CMilitaryOverlay::Impl::Prepare(MilitaryItem& item,CCoordMgr* coord,std::ve
     {
         double x,y;
         coord->WorldLonLat2ScreenXY(gp.lon,gp.lat,&x,&y,coord->m_fCenterX,coord->m_fCenterY,coord->m_fScale);
-        if(!std::isfinite(x) || !std::isfinite(y))
+        if(!std::isfinite(x)||!std::isfinite(y))
             return false;
         pts.emplace_back((float)x,(float)y);
     }
@@ -133,10 +133,7 @@ bool CMilitaryOverlay::Impl::Restore(const MilitaryHistoryState& state)
         modified = true;
         return true;
     }
-    catch (CException* error) 
-    {
-        error->Delete(); 
-    }
+    catch (CException* error) { error->Delete(); }
     return false;
 }
 
@@ -315,7 +312,7 @@ void CMilitaryOverlay::Draw(CDC* dc,CCoordMgr* coord,const CLocalOverlay& layers
             return;
         const auto state=graphics.Save();
         const INT_PTR required=item.m_piSym->CountAnchorPoints(0,(INT_PTR)points.size());
-        if((required>0 && points.size()>=(size_t)required) || (required<0 && points.size()>=(size_t)-required))
+        if((required>0 && points.size()>=(size_t)required)||(required<0 && points.size()>=(size_t)-required))
             item.Draw(&graphics,points.data(),(INT_PTR)points.size(),1.0);
         else if(points.size()>1)
             graphics.DrawLines(&pen,points.data(),(INT)points.size());
@@ -355,8 +352,7 @@ void CMilitaryOverlay::DrawSelection(CDC* dc,CCoordMgr* coord,const CLocalOverla
         graphics.DrawRectangle(&outline,box);
         if(hasCombined)
         {
-            Gdiplus::RectF united;
-            Gdiplus::RectF::Union(united,combined,box);
+            Gdiplus::RectF united;Gdiplus::RectF::Union(united,combined,box);
             combined=united;
         }
         else
@@ -562,8 +558,7 @@ bool CMilitaryOverlay::Up()
                     p->SelectUnit(box.index,true);
         }
     }
-    if (p->dragging) 
-        p->CommitChange();
+    if (p->dragging) p->CommitChange();
     p->consumed=false;
     p->dragging=false;
     p->boxing=false;
@@ -605,9 +600,7 @@ void CMilitaryOverlay::CancelGesture()
     if(p->boxing)
         p->selection=p->selectionBefore;
     p->dragging=p->boxing=p->consumed=false;
-    p->original.clear();
-    p->boxes.clear();
-    p->selectionBefore.clear();
+    p->original.clear();p->boxes.clear();p->selectionBefore.clear();
     p->UpdatePrimary();
 }
 
@@ -615,8 +608,7 @@ void CMilitaryOverlay::Cancel()
 {
     CancelGesture();
     p->adding.reset();
-    p->selection.clear();
-    p->selected=-1;
+    p->selection.clear();p->selected=-1;
     p->selectionMode=false;
 }
 
@@ -766,17 +758,9 @@ bool CMilitaryOverlay::Save(const CString& path, CString& error) const
         document->async = VARIANT_FALSE;
         document->validateOnParse = VARIANT_FALSE;
         document->resolveExternals = VARIANT_FALSE;
-        if (document->load(_variant_t((LPCWSTR)CT2W(path, CP_ACP))) != VARIANT_TRUE)
+        if (document->loadXML(_bstr_t(L"<?xml version=\"1.0\" encoding=\"utf-8\"?><iov/>")) != VARIANT_TRUE)
             AfxThrowArchiveException(CArchiveException::badSchema);
-        auto root = document->documentElement;
-        if (!root || _bstr_t(root->nodeName) != _bstr_t("ovd"))
-            AfxThrowArchiveException(CArchiveException::badSchema);
-        auto previous = root->selectSingleNode(_bstr_t("iov"));
-        if (previous) 
-            root->removeChild(previous);
-        auto symbols = document->createElement(_bstr_t("iov"));
-        symbols->setAttribute(_bstr_t("coordinates"), _variant_t("WGS84"));
-        root->appendChild(symbols);
+        auto symbols = document->documentElement;
         for (const auto& item : p->items)
         {
             CString assembly;
@@ -848,10 +832,11 @@ bool CMilitaryOverlay::LoadXml(const CString& path, CString& error, bool& recogn
         auto root = document->documentElement;
         if (!root)
             AfxThrowArchiveException(CArchiveException::badSchema);
-        if (_bstr_t(root->nodeName) != _bstr_t("ovd")) 
+        const bool standalone = _bstr_t(root->nodeName) == _bstr_t("iov");
+        if (!standalone && _bstr_t(root->nodeName) != _bstr_t("ovd"))
             return true;
-        recognized = true; // Embedded XML wins over any stale .warsym companion.
-        auto nodes = root->selectNodes(_bstr_t("iov/item"));
+        recognized = true;
+        auto nodes = root->selectNodes(_bstr_t(standalone ? "item" : "iov/item"));
         if (nodes->length > 100000 || (nodes->length && !p->Ready()))
             AfxThrowArchiveException(CArchiveException::badSchema);
         std::vector<std::unique_ptr<MilitaryItem>> loaded;
@@ -878,11 +863,15 @@ bool CMilitaryOverlay::LoadXml(const CString& path, CString& error, bool& recogn
                     AfxThrowArchiveException(CArchiveException::badSchema);
                 return (int)result;
             };
-            item->layer = integer("layer");
-            item->group = integer("group");
-            CString code = attribute("code");
+            const auto has = [&](const char* name) {
+                return element->getAttribute(_bstr_t(name)).vt == VT_BSTR;
+            };
+            item->layer = has("layer") ? integer("layer") : 1;
+            item->group = has("group") ? integer("group") : 0;
+            CString assembly = attribute("symbol");
+            CString code = has("code") ? attribute("code") : assembly.SpanExcluding(_T(";"));
             if (!app->m_piSymFac->CreateSymbol(code, &item->m_piSym) || !item->m_piSym ||
-                !item->SetAssembleStream(attribute("symbol")))
+                !item->SetAssembleStream(assembly))
                 AfxThrowArchiveException(CArchiveException::badSchema);
             CString coordinateText = attribute("coord");
             CT2A coordinateBytes(coordinateText, CP_UTF8);
@@ -902,7 +891,7 @@ bool CMilitaryOverlay::LoadXml(const CString& path, CString& error, bool& recogn
             if (item->points.empty())
                 AfxThrowArchiveException(CArchiveException::badSchema);
             item->LoadItemProperty(node);
-            CString rotationText = attribute("rotation");
+            CString rotationText = has("rotation") ? attribute("rotation") : _T("0");
             CT2A rotationBytes(rotationText, CP_UTF8);
             std::istringstream rotationInput((const char*)rotationBytes);
             rotationInput.imbue(std::locale::classic());
@@ -952,8 +941,7 @@ bool CMilitaryOverlay::Load(const CString& path,CString& error)
     }
     try
     {
-        if(!p->Ready()) 
-            AfxThrowArchiveException(CArchiveException::badSchema);
+        if(!p->Ready()) AfxThrowArchiveException(CArchiveException::badSchema);
         CFile file(path+_T(".warsym"),CFile::modeRead|CFile::shareDenyWrite);
         CArchive archive(&file,CArchive::load);
         DWORD magic,count;
@@ -1000,8 +988,7 @@ bool CMilitaryOverlay::Load(const CString& path,CString& error)
         }
         archive.Close();
         file.Close();
-        Cancel();
-        p->ResetHistory();
+        Cancel();p->ResetHistory();
         p->items.swap(loaded);
         p->nextGroup=nextGroup;
         p->modified=false;
@@ -1052,13 +1039,9 @@ std::string CMilitaryOverlay::SyncObjects(CCoordMgr*) const
         CPLJSONArray points;
         for(const auto& point:item->points)
         {
-            CPLJSONArray pair;
-            pair.Add(point.lon);
-            pair.Add(point.lat);
-            points.Add(pair);
+            CPLJSONArray pair;pair.Add(point.lon);pair.Add(point.lat);points.Add(pair);
         }
-        object.Add("points",points);
-        objects.Add(object);
+        object.Add("points",points);objects.Add(object);
     }
     return objects.Format(CPLJSONObject::PrettyFormat::Plain);
 }
@@ -1073,4 +1056,23 @@ void CMilitaryOverlay::Swap(CMilitaryOverlay& other)
 void CMilitaryOverlay::MarkSaved()
 {
     p->modified = false;
+}
+
+void CMilitaryOverlay::EnsureLayers(CLocalOverlay& overlay)
+{
+    std::map<int, int> mapping;
+    for (const auto& layer : overlay.Layers()) mapping[layer.id] = layer.id;
+    for (auto& item : p->items)
+    {
+        auto found = mapping.find(item->layer);
+        if (found == mapping.end())
+        {
+            CString name;
+            name.Format(_T("군대부호 %d"), item->layer);
+            const int layer = overlay.AddLayer(name);
+            if (layer <= 0) continue;
+            found = mapping.emplace(item->layer, layer).first;
+        }
+        item->layer = found->second;
+    }
 }

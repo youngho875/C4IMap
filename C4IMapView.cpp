@@ -207,6 +207,8 @@ BEGIN_MESSAGE_MAP(CC4IMapView, CView)
     ON_COMMAND(ID_MENU_OVERLAY_NEW, &CC4IMapView::OnOverlayLayerNew)
     ON_COMMAND(ID_MENU_OVERLAY_OPEN, &CC4IMapView::OnOverlayLayerOpen)
     ON_COMMAND(ID_MENU_OVERLAY_SAVE, &CC4IMapView::OnOverlayLayerSave)
+    ON_COMMAND_RANGE(ID_C4OVER_SYMBOL_SAVE, ID_C4OVER_SYMBOL_LOAD, &CC4IMapView::OnLocalOverlayCommand)
+    ON_UPDATE_COMMAND_UI_RANGE(ID_C4OVER_SYMBOL_SAVE, ID_C4OVER_SYMBOL_LOAD, &CC4IMapView::OnUpdateLocalOverlay)
     ON_COMMAND_RANGE(ID_C4OVER_PAN, ID_C4OVER_REDO, &CC4IMapView::OnLocalOverlayCommand)
     ON_UPDATE_COMMAND_UI_RANGE(ID_C4OVER_PAN, ID_C4OVER_REDO, &CC4IMapView::OnUpdateLocalOverlay)
     ON_WM_CAPTURECHANGED()
@@ -784,51 +786,51 @@ void CC4IMapView::OnLocalOverlayCommand(UINT id)
         if (m_militaryOverlay.SelectionMode()) m_militaryOverlay.Redo();
         else m_localOverlay.Redo();
     }
-    else if(id==ID_C4OVER_SAVE || id==ID_C4OVER_LOAD)
-	{
-        BOOL load=id==ID_C4OVER_LOAD;
-        ModelessDialogs::File(this, load != FALSE, _T("overlay.xml"),
-            _T("C4IMap Overlay XML (*.xml)|*.xml||"), [this, load](CString selectedPath, UINT) {
-            if(load && !m_localOverlay.Layers().empty() && AfxMessageBox(_T("현재 Overlay 도형을 선택한 파일로 교체하시겠습니까? \
-				저장하지 않은 도형은 사라집니다."),MB_YESNO|MB_ICONQUESTION)!=IDYES)
-				return;
-            CString error;
-			bool ok = false;
-            const CString path = selectedPath;
-            if (load)
-            {
-                CLocalOverlay shapes;
-                CMilitaryOverlay symbols;
-                ok = shapes.Load(path, error) && symbols.Load(path, error);
-                if (ok)
+    else if (id == ID_C4OVER_SAVE || id == ID_C4OVER_LOAD ||
+             id == ID_C4OVER_SYMBOL_SAVE || id == ID_C4OVER_SYMBOL_LOAD)
+    {
+        const bool military = id == ID_C4OVER_SYMBOL_SAVE || id == ID_C4OVER_SYMBOL_LOAD;
+        const bool load = id == ID_C4OVER_LOAD || id == ID_C4OVER_SYMBOL_LOAD;
+        ModelessDialogs::File(this, load,
+            military ? _T("military-symbols.xml") : _T("overlay-shapes.xml"),
+            military ? _T("ICOPS Military XML (*.xml)|*.xml||") : _T("Overlay Shapes XML (*.xml)|*.xml||"),
+            [this, load, military](CString path, UINT) {
+                if (load && AfxMessageBox(military ?
+                    _T("현재 군대부호를 선택한 파일로 교체하시겠습니까? 투명도 도형은 유지됩니다.") :
+                    _T("현재 투명도 도형을 선택한 파일로 교체하시겠습니까? 군대부호는 유지됩니다."),
+                    MB_YESNO | MB_ICONQUESTION) != IDYES) return;
+                CString error;
+                bool ok = false;
+                if (load)
                 {
-                    m_localOverlay.Swap(shapes);
-                    m_militaryOverlay.Swap(symbols);
+                    if (military)
+                    {
+                        CMilitaryOverlay symbols;
+                        bool recognized = false;
+                        ok = symbols.LoadXml(path, error, recognized);
+                        if (ok && !recognized) { ok = false; error = _T("군대부호 iov XML 파일이 아닙니다."); }
+                        if (ok) { m_militaryOverlay.Swap(symbols); m_militaryOverlay.EnsureLayers(m_localOverlay); }
+                    }
+                    else
+                    {
+                        CLocalOverlay shapes;
+                        ok = shapes.Load(path, error);
+                        if (ok) { m_localOverlay.Swap(shapes); m_militaryOverlay.EnsureLayers(m_localOverlay); }
+                    }
                 }
-            }
-            else
-            {
-                // Save both components before replacing the user's file.
-                const CString temporary = path + _T(".saving.xml");
-                ok = m_localOverlay.Save(temporary, error) && m_militaryOverlay.Save(temporary, error);
-                if (ok && !MoveFileEx(temporary, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-                {
-                    error = _T("Overlay XML replacement failed.");
-                    ok = false;
-                }
-                if (!ok) DeleteFile(temporary);
                 else
                 {
-                    m_localOverlay.MarkSaved();
-                    m_militaryOverlay.MarkSaved();
+                    ok = military ? m_militaryOverlay.Save(path, error) : m_localOverlay.Save(path, error);
+                    if (ok)
+                    {
+                        if (military) m_militaryOverlay.MarkSaved();
+                        else m_localOverlay.MarkSaved();
+                    }
                 }
-            }
-            if(!ok)
-				AfxMessageBox(error,MB_ICONERROR);
-
-            RefreshOverlayLayers();
-            Invalidate(FALSE);
-        });
+                if (!ok) AfxMessageBox(error, MB_ICONERROR);
+                RefreshOverlayLayers();
+                Invalidate(FALSE);
+            });
     }
 
     RefreshOverlayLayers();
@@ -930,12 +932,12 @@ BOOL CC4IMapView::SaveLocalOverlayIfModified()
 {
     if(!m_localOverlay.IsModified() && !m_militaryOverlay.Modified())
 		return TRUE;
-    int answer=AfxMessageBox(_T("Overlay 도형 변경 내용을 XML로 저장하시겠습니까?"),MB_YESNOCANCEL|MB_ICONQUESTION);
+    int answer=AfxMessageBox(_T("변경된 도형 또는 군대부호를 각각 XML로 저장하시겠습니까? 저장을 마친 뒤 다시 종료해 주세요."),MB_YESNOCANCEL|MB_ICONQUESTION);
     if(answer==IDCANCEL)
 		return FALSE;
     if(answer==IDNO)
 		return TRUE;
-    OnLocalOverlayCommand(ID_C4OVER_SAVE);
+    OnLocalOverlayCommand(m_localOverlay.IsModified() ? ID_C4OVER_SAVE : ID_C4OVER_SYMBOL_SAVE);
     return !m_localOverlay.IsModified() && !m_militaryOverlay.Modified();
 }
 

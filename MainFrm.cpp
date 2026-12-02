@@ -602,11 +602,13 @@ void CMainFrame::InitializeRibbon()
 	// "투명도 레이어"
 	pPanel = pCategory->AddPanel(_T("레이어"));
 	pPanel->Add(new CMFCRibbonButton(ID_MENU_OVERLAY_NEW, DEF_RBAR_DRAW_PANEL1_CMD1, 0, 0));	// "생성"
-	pPanel->Add(new CMFCRibbonButton(ID_MENU_OVERLAY_OPEN, DEF_RBAR_DRAW_PANEL1_CMD2, 1, 1));	// "열기"
-	pPanel->Add(new CMFCRibbonButton(ID_MENU_OVERLAY_SAVE, DEF_RBAR_DRAW_PANEL1_CMD3, 2, 2));
+	pPanel->Add(new CMFCRibbonButton(ID_MENU_OVERLAY_OPEN, _T("도형 열기"), 1, 1));	// "열기"
+	pPanel->Add(new CMFCRibbonButton(ID_MENU_OVERLAY_SAVE, _T("도형 저장"), 2, 2));
+    pPanel->Add(new CMFCRibbonButton(ID_C4OVER_SYMBOL_LOAD, _T("군대부호 열기")));
+    pPanel->Add(new CMFCRibbonButton(ID_C4OVER_SYMBOL_SAVE, _T("군대부호 저장")));
 	pPanel->Add(new CMFCRibbonButton(ID_MENU_OVERLAY_DELETE, DEF_RBAR_DRAW_PANEL1_CMD4, 3, 3));	// "삭제"
 
-	//pPanelShapeLayer->Add(new CMFCRibbonButton(ID_MENU_OVERLAY_SAVE, DEF_RBAR_DRAW_PANEL1_CMD3, 2, 2));	// "저장"	// View에서 선택 저장
+	//pPanelShapeLayer->Add(new CMFCRibbonButton(ID_MENU_OVERLAY_SAVE, _T("도형 저장"), 2, 2));	// "저장"	// View에서 선택 저장
 	//pPanelShapeLayer->Add(new CMFCRibbonButton(ID_MENU_OVERLAY_DELETE, DEF_RBAR_DRAW_PANEL1_CMD4, 3, 3));	// "삭제"	// View에서 선택 삭제
 
 	// 편집
