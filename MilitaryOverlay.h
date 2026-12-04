@@ -11,12 +11,15 @@ public:
     ~CMilitaryOverlay();
     bool Choose(CWnd* owner, int layer);
     bool Edit(CWnd* owner);
+    bool FitToWindow(CCoordMgr* coord, const CRect& rectangle);
     void Draw(CDC* dc, CCoordMgr* coord, const CLocalOverlay& layers);
     void DrawSelection(CDC* dc, CCoordMgr* coord, const CLocalOverlay& layers);
     bool Down(CPoint point, CCoordMgr* coord, const CLocalOverlay& layers, UINT flags = 0);
     bool Move(CPoint point, CCoordMgr* coord);
     bool Up();
     bool Finish();
+    bool CreationEvent(UINT message, UINT flags, CPoint point,
+        CCoordMgr* coord, CWnd* window);
     void Cancel();
     bool Selected() const;
     size_t SelectionCount() const;
@@ -37,6 +40,8 @@ public:
     size_t Count(int layer) const;
     std::string SyncObjects(CCoordMgr* coord) const;
     void MarkSaved();
+    void SetTacticalDisplaySize(int pixels);
+    int TacticalDisplaySize() const;
     void Swap(CMilitaryOverlay& other);
     void EnsureLayers(CLocalOverlay& overlay);
     bool Save(const CString& path, CString& error) const;

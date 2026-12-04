@@ -12,6 +12,9 @@ char		globalLong[10] = CENTERLONG;
 
 void CC4IMapView::OnMouseMove(UINT nFlags, CPoint point)
 {
+    if (m_militaryOverlay.CreationEvent(WM_MOUSEMOVE, nFlags, point, m_pCoordMgr, this))
+        return;
+
     if(m_searchDragging){m_searchEnd=point;Invalidate(FALSE);return;}
 
     if (m_analysis.Move(point, m_pCoordMgr))
@@ -89,6 +92,13 @@ void CC4IMapView::OnMouseMove(UINT nFlags, CPoint point)
 
 void CC4IMapView::OnLButtonDown(UINT nFlags, CPoint point)
 {
+    if (m_militaryOverlay.CreationEvent(WM_LBUTTONDOWN, nFlags, point, m_pCoordMgr, this))
+    {
+        SetFocus();
+        RefreshOverlayLayers();
+        return;
+    }
+
     if(m_searchMode){SetFocus();if(m_searchMode==1){m_searchStart=m_searchEnd=point;m_searchDragging=true;SetCapture();}return;}
 
     if (GetMouseState() == MOUSE_ZOOMIN || GetMouseState() == MOUSE_ZOOMOUT)
@@ -133,6 +143,13 @@ void CC4IMapView::OnLButtonDown(UINT nFlags, CPoint point)
 
 void CC4IMapView::OnLButtonUp(UINT nFlags, CPoint point)
 {
+    if (m_militaryOverlay.CreationEvent(WM_LBUTTONUP, nFlags, point, m_pCoordMgr, this))
+    {
+        SetFocus();
+        RefreshOverlayLayers();
+        return;
+    }
+
     if(m_searchMode)
     {
         const int mode=m_searchMode;m_searchMode=0;m_searchDragging=false;m_searchEnd=point;
@@ -288,8 +305,15 @@ void CC4IMapView::OnMButtonUp(UINT, CPoint point)
 	Invalidate(FALSE);
 }
 
-void CC4IMapView::OnRButtonUp(UINT /* nFlags */, CPoint point)
+void CC4IMapView::OnRButtonUp(UINT nFlags, CPoint point)
 {
+    if (m_militaryOverlay.CreationEvent(WM_RBUTTONUP, nFlags, point, m_pCoordMgr, this))
+    {
+        SetFocus();
+        RefreshOverlayLayers();
+        return;
+    }
+
     if(m_militaryOverlay.Finish()){RefreshOverlayLayers();Invalidate(FALSE);return;}
     if(m_militaryOverlay.Selected())
     {
@@ -486,4 +510,23 @@ BOOL CC4IMapView::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
 #endif
 
 	return TRUE;
+}
+void CC4IMapView::OnLButtonDblClk(UINT flags, CPoint point)
+{
+    if (m_militaryOverlay.CreationEvent(WM_LBUTTONDBLCLK, flags, point, m_pCoordMgr, this))
+    {
+        RefreshOverlayLayers();
+        return;
+    }
+    CView::OnLButtonDblClk(flags, point);
+}
+
+void CC4IMapView::OnRButtonDown(UINT flags, CPoint point)
+{
+    if (m_militaryOverlay.CreationEvent(WM_RBUTTONDOWN, flags, point, m_pCoordMgr, this))
+    {
+        RefreshOverlayLayers();
+        return;
+    }
+    CView::OnRButtonDown(flags, point);
 }

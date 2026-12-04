@@ -53,17 +53,161 @@ bool CMilitaryOverlay::Impl::Prepare(MilitaryItem& item,CCoordMgr* coord,std::ve
     if(!coord || !Ready() || item.points.empty()) 
         return false;
     pts.clear();
+    double originX=0, originY=0;
     for(const auto& gp:item.points)
     {
         double x,y;
         coord->WorldLonLat2ScreenXY(gp.lon,gp.lat,&x,&y,coord->m_fCenterX,coord->m_fCenterY,coord->m_fScale);
         if(!std::isfinite(x)||!std::isfinite(y))
             return false;
-        pts.emplace_back((float)x,(float)y);
+        if (pts.empty()) { originX=x; originY=y; }
+        // Preserve tiny anchor differences until after enlargement; casting absolute
+        // screen coordinates to float first can collapse metre-scale geometry.
+        pts.emplace_back(float(x-originX),float(y-originY));
+    }
+    ApplyDisplaySize(item, pts);
+    for (auto& point : pts)
+    {
+        point.X=float(originX+point.X);
+        point.Y=float(originY+point.Y);
     }
     std::vector<ICOPS::SGeoCoord2> coords(pts.size());
     pixels->Inverse(pts.data(),coords.data(),(INT_PTR)pts.size());
     item.SetCoordinates(pixels,coords.data(),(INT_PTR)coords.size());
+    return true;
+}
+
+
+CMilitaryOverlay::Impl::~Impl()
+{
+    StopCreation();
+}
+
+void CMilitaryOverlay::Impl::StopCreation()
+{
+    // Release the tool before its callback owner, including cancellation paths.
+    creationTool = nullptr;
+    creationOwner.reset();
+    creationCompleted = false;
+    creationCoord = nullptr;
+    creationWindow = nullptr;
+}
+
+bool CMilitaryOverlay::Impl::StartCreation(CWnd* window)
+{
+    StopCreation();
+    auto app = static_cast<CC4IMapApp*>(AfxGetApp());
+    if (!adding || !Ready() || !app->m_pAppCxt->CreateObject(
+        _T("IWarSymEditTool"), (void**)&creationTool))
+        return false;
+    creationWindow = window;
+    creationOwner.reset(new ICOPS::CwsSymEditOwner<Impl*>(this));
+    creationTool->SetEditOwner(creationOwner.get());
+    creationTool->SetMapProjection(pixels);
+    creationTool->SetMeterPerPixel(1.0);
+    creationTool->SnapToGrid(FALSE);
+    creationTool->SetEditingMode(ICOPS::RefreshOnChange);
+    auto adapter = new CTest_OverItem;
+    adapter->m_piSym = adding->m_piSym;
+    ICOPS::IWarSymEditable* editable = nullptr;
+    if (!adapter->QueryInterface(_T("IWarSymEditable"), (void**)&editable))
+    {
+        delete adapter;
+        StopCreation();
+        return false;
+    }
+    // Same transfer of ownership as test_warsym::OnSymbolSelect.
+    creationTool->SetAddingSymbol(editable);
+    return true;
+}
+
+void CMilitaryOverlay::Impl::GetEditables(ICOPS::CPtrArrayIWarSymEditable& result)
+{
+    result.RemoveAll(); // Existing objects keep C4IMap's group/undo editing.
+}
+
+void CMilitaryOverlay::Impl::AddEditable(ICOPS::IWarSymEditable* editable, BOOL completed)
+{
+    CTest_OverItemPtr adapter;
+    if (editable && completed && adding && creationCoord &&
+        editable->QueryInterface(_T("CTest_OverItem"), (void**)&adapter))
+    {
+        const INT_PTR count = adapter->GetCoordCount();
+        const auto coordinates = adapter->GetCoordData(pixels);
+        if (count > 0 && coordinates)
+        {
+            std::vector<Gdiplus::PointF> screen((size_t)count);
+            pixels->Forward(coordinates, screen.data(), count);
+            std::vector<MilitaryPoint> geographic;
+            for (const auto& point : screen)
+            {
+                MilitaryPoint value;
+                if (!MapScreenLonLat(creationCoord, point.X, point.Y, value.lon, value.lat))
+                {
+                    geographic.clear();
+                    break;
+                }
+                geographic.push_back(value);
+            }
+            if (geographic.size() == (size_t)count)
+            {
+                adding->m_piSym = adapter->m_piSym;
+                adding->points.swap(geographic);
+                creationCompleted = true;
+            }
+        }
+    }
+    if (editable) editable->Release();
+}
+
+void CMilitaryOverlay::Impl::DeleteEditable(ICOPS::IWarSymEditable*) {}
+void CMilitaryOverlay::Impl::DoContextMenu(Gdiplus::Graphics*, UINT,
+    const CPoint&, ICOPS::CPtrArrayIWarSymEditable*) {}
+void CMilitaryOverlay::Impl::Refresh()
+{
+    if (creationWindow && ::IsWindow(creationWindow->GetSafeHwnd()))
+        creationWindow->Invalidate(FALSE);
+}
+CWnd* CMilitaryOverlay::Impl::GetWnd() { return creationWindow; }
+
+bool CMilitaryOverlay::CreationEvent(UINT message, UINT flags, CPoint point,
+    CCoordMgr* coord, CWnd* window)
+{
+    if (message == p->creationRelease && p->creationRelease != 0)
+    {
+        p->creationRelease = 0;
+        return true;
+    }
+    if (!p->adding || !p->creationTool || !window || !coord)
+        return false;
+    p->creationCoord = coord;
+    p->creationWindow = window;
+    CRect rect;
+    window->GetClientRect(&rect);
+    p->pixels->SetViewRect(rect);
+    CClientDC dc(window);
+    Gdiplus::Graphics graphics(dc.GetSafeHdc());
+    switch (message)
+    {
+    case WM_LBUTTONDOWN: p->creationTool->OnLButtonDown(&graphics, flags, point); break;
+    case WM_LBUTTONUP: p->creationTool->OnLButtonUp(&graphics, flags, point); break;
+    case WM_LBUTTONDBLCLK: p->creationTool->OnLButtonDblClk(&graphics, flags, point); break;
+    case WM_RBUTTONDOWN: p->creationTool->OnRButtonDown(&graphics, flags, point); break;
+    case WM_RBUTTONUP: p->creationTool->OnRButtonUp(&graphics, flags, point); break;
+    case WM_MOUSEMOVE: p->creationTool->OnMouseMove(&graphics, flags, point); break;
+    case WM_KEYDOWN: p->creationTool->OnKeyDown(&graphics, flags, 1, 0); break;
+    default: return false;
+    }
+    if (p->creationCompleted)
+    {
+        // Never destroy the SDK tool from inside its completion callback.
+        p->StopCreation();
+        Finish();
+        if (message == WM_RBUTTONDOWN) p->creationRelease = WM_RBUTTONUP;
+        if (message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK)
+            p->creationRelease = WM_LBUTTONUP;
+    }
+    window->Invalidate(FALSE);
     return true;
 }
 
@@ -174,6 +318,7 @@ bool CMilitaryOverlay::CanRedo() const { return !p->redo.empty(); }
 bool CMilitaryOverlay::Undo()
 {
     CancelGesture();
+    p->StopCreation();
     p->adding.reset();
     if (!CanUndo())
         return false;
@@ -189,6 +334,7 @@ bool CMilitaryOverlay::Undo()
 bool CMilitaryOverlay::Redo()
 {
     CancelGesture();
+    p->StopCreation();
     p->adding.reset();
     if (!CanRedo()) 
         return false;
@@ -225,6 +371,13 @@ bool CMilitaryOverlay::Choose(CWnd* owner,int layer)
     p->selected=-1;
     p->selectionMode=true;
     p->adding=std::move(item);
+    if (!p->StartCreation(owner))
+    {
+        p->StopCreation();
+        p->adding.reset();
+        AfxMessageBox(_T("군대부호 입력 도구를 생성할 수 없습니다."));
+        return false;
+    }
     return true;
 }
 
@@ -320,7 +473,9 @@ void CMilitaryOverlay::Draw(CDC* dc,CCoordMgr* coord,const CLocalOverlay& layers
     };
     for(auto& item:p->items)
         draw(*item);
-    if(p->adding) 
+    if (p->adding && p->creationTool)
+        p->creationTool->DrawEditingStatus(&graphics);
+    else if (p->adding)
         draw(*p->adding);
 }
 
@@ -360,7 +515,7 @@ void CMilitaryOverlay::DrawSelection(CDC* dc,CCoordMgr* coord,const CLocalOverla
             combined=box;
             hasCombined=true;
         }
-        if(handles)
+        if(handles && !item.displayEnlarged)
             for(const auto& point:points)
             {
                 graphics.FillRectangle(&white,point.X-4,point.Y-4,8.f,8.f);
@@ -457,7 +612,7 @@ bool CMilitaryOverlay::Down(CPoint point,CCoordMgr* coord,const CLocalOverlay& l
         if(hit<0 && box.Contains((float)point.x,(float)point.y))
         {
             hit=i;
-            if(p->selection.size()==1 && p->selection.count(i) && item.group==0 && !control)
+            if(!item.displayEnlarged && p->selection.size()==1 && p->selection.count(i) && item.group==0 && !control)
                 for(size_t k=0;k<points.size();++k)
                     if(std::hypot(points[k].X-point.x,points[k].Y-point.y)<=8)
                     {
@@ -571,7 +726,7 @@ bool CMilitaryOverlay::Up()
 
 bool CMilitaryOverlay::Finish()
 {
-    if(!p->adding)
+    if(!p->adding || p->creationTool)
         return false;
     const auto n=p->adding->m_piSym->CountAnchorPoints(0,(INT_PTR)p->adding->points.size());
     if(n==0 || p->adding->points.size()<(size_t)std::abs(n))
@@ -607,6 +762,7 @@ void CMilitaryOverlay::CancelGesture()
 void CMilitaryOverlay::Cancel()
 {
     CancelGesture();
+    p->StopCreation();
     p->adding.reset();
     p->selection.clear();p->selected=-1;
     p->selectionMode=false;
@@ -615,6 +771,7 @@ void CMilitaryOverlay::Cancel()
 void CMilitaryOverlay::SelectMode()
 {
     CancelGesture();
+    p->StopCreation();
     p->adding.reset();
     p->selectionMode=true;
 }
@@ -1075,4 +1232,69 @@ void CMilitaryOverlay::EnsureLayers(CLocalOverlay& overlay)
         }
         item->layer = found->second;
     }
+}
+
+// Enlarge only projected anchors. item.points remains the authoritative WGS84 geometry.
+void CMilitaryOverlay::Impl::ApplyDisplaySize(MilitaryItem& item, std::vector<Gdiplus::PointF>& points)
+{
+    item.displayEnlarged = false;
+    if (tacticalDisplaySize <= 0 || points.size() < 2 || !item.m_piSym) return;
+    CString code(item.m_piSym->GetSymbolCode());
+    if (code.IsEmpty() || code[0] != _T('G')) return;
+    float left=points[0].X, right=left, top=points[0].Y, bottom=top;
+    for (const auto& point : points)
+    {
+        left=std::min(left,point.X);right=std::max(right,point.X);
+        top=std::min(top,point.Y);bottom=std::max(bottom,point.Y);
+    }
+    const double span=std::max(right-left,bottom-top);
+    const double symbolSize=item.m_piSym->GetSymbolSize();
+    const double target=tacticalDisplaySize * (std::isfinite(symbolSize) && symbolSize>0 ? symbolSize/7. : 1.);
+    if (!std::isfinite(span) || span < 1e-12 || span >= target) return;
+    const double scale=std::min(target,2048.)/span;
+    if (scale <= 1.) return;
+    const double x=(double(left)+right)*.5, y=(double(top)+bottom)*.5;
+    for (auto& point : points)
+    {
+        point.X=float(x+(point.X-x)*scale);
+        point.Y=float(y+(point.Y-y)*scale);
+    }
+    item.displayEnlarged = true;
+}
+void CMilitaryOverlay::SetTacticalDisplaySize(int pixels)
+{
+    CancelGesture();
+    p->tacticalDisplaySize=std::max(0,std::min(pixels,384));
+}
+int CMilitaryOverlay::TacticalDisplaySize() const { return p->tacticalDisplaySize; }
+
+// Fit the collection as a whole; never resize individual geographic symbols.
+bool CMilitaryOverlay::FitToWindow(CCoordMgr* coord, const CRect& rectangle)
+{
+    if (!coord || p->items.empty() || rectangle.Width() < 32 || rectangle.Height() < 32)
+        return false;
+    double left = DBL_MAX, right = -DBL_MAX, top = DBL_MAX, bottom = -DBL_MAX;
+    for (const auto& item : p->items)
+        for (const auto& point : item->points)
+        {
+            double x, y;
+            coord->WorldLonLat2ScreenXY(point.lon, point.lat, &x, &y,
+                coord->m_fCenterX, coord->m_fCenterY, coord->m_fScale);
+            if (!std::isfinite(x) || !std::isfinite(y)) return false;
+            left = std::min(left, x); right = std::max(right, x);
+            top = std::min(top, y); bottom = std::max(bottom, y);
+        }
+    if (left > right || !(coord->m_fScale > 0)) return false;
+    const double width = right-left, height = bottom-top;
+    double ratio = 1.0;
+    if (width > 1e-9 || height > 1e-9)
+        ratio = std::min(rectangle.Width() * 0.75 / std::max(width, 1e-9),
+            rectangle.Height() * 0.75 / std::max(height, 1e-9));
+    const double scale = std::max(1e-6, std::min(1e9, coord->m_fScale * ratio));
+    ratio = scale / coord->m_fScale;
+    const auto center = rectangle.CenterPoint();
+    coord->m_fCenterX = center.x - ((left+right)*0.5-coord->m_fCenterX)*ratio;
+    coord->m_fCenterY = center.y - ((top+bottom)*0.5-coord->m_fCenterY)*ratio;
+    coord->m_fScale = scale;
+    return true;
 }

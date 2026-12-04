@@ -3,6 +3,8 @@
 #pragma pack(push, 8)
 #include "CTest_OverItem.h"
 #include "ICOPS_Framework/IMapProjection.h"
+#include "ICOPS_WarSym/IWarSymEditTool.h"
+#include "ICOPS_WarSym/CwsSymEditOwner.h"
 #include <memory>
 #include <vector>
 #include <set>
@@ -21,6 +23,7 @@ class MilitaryItem : public CTest_OverItem
 {
 public:
     std::vector<MilitaryPoint> points;
+    bool displayEnlarged = false; // Transient: never serialized as geographic geometry.
 };
 
 struct MilitaryHitBox
@@ -41,7 +44,27 @@ struct CMilitaryOverlay::Impl
     std::vector<std::unique_ptr<MilitaryItem>> items;
     std::unique_ptr<MilitaryItem> adding;
     ICOPS::IMapProjectionPtr pixels;
+    // SDK creation owns a separate reference-counted adapter. Finished geometry
+    // is copied into the geographic model after the SDK event returns.
+    std::unique_ptr<ICOPS::CwsSymEditOwner<Impl*>> creationOwner;
+    ICOPS::IWarSymEditToolPtr creationTool;
+    CWnd* creationWindow = nullptr;
+    CCoordMgr* creationCoord = nullptr;
+    bool creationCompleted = false;
+    UINT creationRelease = 0;
+    bool StartCreation(CWnd* window);
+    void StopCreation();
+    void GetEditables(ICOPS::CPtrArrayIWarSymEditable& result);
+    void AddEditable(ICOPS::IWarSymEditable* editable, BOOL completed);
+    void DeleteEditable(ICOPS::IWarSymEditable* editable);
+    void DoContextMenu(Gdiplus::Graphics*, UINT, const CPoint&,
+        ICOPS::CPtrArrayIWarSymEditable*);
+    void Refresh();
+    CWnd* GetWnd();
+    ~Impl();
     CString lastCode;
+    int tacticalDisplaySize = 0;
+    void ApplyDisplaySize(MilitaryItem& item, std::vector<Gdiplus::PointF>& points);
     std::vector<MilitaryHistoryState> undo;
     std::vector<MilitaryHistoryState> redo;
     MilitaryHistoryState pending;

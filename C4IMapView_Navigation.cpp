@@ -31,7 +31,7 @@ void CC4IMapView::SetNavigationScale(double target)
         double current=NavigationDenominator(),old=m_pCoordMgr->m_fScale;
         if(!(current>0)||!(old>0)||fabs(current-target)<target*1e-6)
             break;
-        double scale=(std::max)(1e-6,(std::min)(2500.,old*current/target));
+        double scale=(std::max)(1e-6,(std::min)(1.0e9,old*current/target));
         if(fabs(scale-old)<old*1e-12)
             break;
         const double ratio=scale/old;

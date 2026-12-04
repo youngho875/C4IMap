@@ -47,6 +47,8 @@ IMPLEMENT_DYNCREATE(CC4IMapView, CView)
 BEGIN_MESSAGE_MAP(CC4IMapView, CView)
     ON_MESSAGE(WM_C4_MODELESS_CHANGED, &CC4IMapView::OnModelessMapChanged)
     ON_COMMAND(ID_C4_MILITARY_SELECT, &CC4IMapView::OnMilitarySelect)
+    ON_COMMAND_RANGE(ID_C4_TACTICAL_ACTUAL, ID_C4_TACTICAL_XLARGE, &CC4IMapView::OnLocalOverlayCommand)
+    ON_UPDATE_COMMAND_UI_RANGE(ID_C4_TACTICAL_ACTUAL, ID_C4_TACTICAL_XLARGE, &CC4IMapView::OnUpdateLocalOverlay)
     ON_UPDATE_COMMAND_UI(ID_C4_MILITARY_SELECT, &CC4IMapView::OnUpdateMilitary)
     ON_COMMAND(ID_C4_MILITARY_CHOOSE, &CC4IMapView::OnMilitaryChoose)
     ON_COMMAND(ID_C4_MILITARY_EDIT, &CC4IMapView::OnMilitaryEdit)
@@ -224,6 +226,8 @@ BEGIN_MESSAGE_MAP(CC4IMapView, CView)
 	ON_WM_PAINT()
 	ON_WM_MOUSEMOVE()
 	ON_WM_LBUTTONDOWN()
+    ON_WM_LBUTTONDBLCLK()
+    ON_WM_RBUTTONDOWN()
 	ON_WM_LBUTTONUP()
 	ON_WM_MOUSEWHEEL()
 	ON_WM_SIZE()
@@ -597,7 +601,7 @@ void CC4IMapView::ZoomAtPoint(CPoint point, bool zoomIn)
     if (!(oldScale > 0.0) || oldScale > 1.0e12)
         return;
     double newScale = zoomIn ? oldScale * m_navigationScroll : oldScale / m_navigationScroll;
-    newScale = (std::max)(0.000001, (std::min)(2500.0, newScale));
+    newScale = (std::max)(0.000001, (std::min)(1.0e9, newScale));
     const double ratio = newScale / oldScale;
     const CPoint center = client.CenterPoint();
 
@@ -755,6 +759,14 @@ void CC4IMapView::ShowLocalFeature(CPoint point)
 
 void CC4IMapView::OnLocalOverlayCommand(UINT id)
 {
+    if (id >= ID_C4_TACTICAL_ACTUAL && id <= ID_C4_TACTICAL_XLARGE)
+    {
+        const int sizes[] = {0,96,192,384};
+        m_militaryOverlay.SetTacticalDisplaySize(sizes[id-ID_C4_TACTICAL_ACTUAL]);
+        Invalidate(FALSE);
+        return;
+    }
+
     if(id>=ID_C4OVER_PAN && id<=ID_C4OVER_ELLIPSE) m_militaryOverlay.Cancel();
     SetMouseState(MOUSE_DEFAULT);
     m_analysis.Cancel();
@@ -793,7 +805,7 @@ void CC4IMapView::OnLocalOverlayCommand(UINT id)
         const bool load = id == ID_C4OVER_LOAD || id == ID_C4OVER_SYMBOL_LOAD;
         ModelessDialogs::File(this, load,
             military ? _T("military-symbols.xml") : _T("overlay-shapes.xml"),
-            military ? _T("ICOPS Military XML (*.xml)|*.xml||") : _T("Overlay Shapes XML (*.xml)|*.xml||"),
+            military ? _T("ICOPS Military XML (*.xml;*.iov)|*.xml;*.iov||") : _T("Overlay Shapes XML (*.xml)|*.xml||"),
             [this, load, military](CString path, UINT) {
                 if (load && AfxMessageBox(military ?
                     _T("현재 군대부호를 선택한 파일로 교체하시겠습니까? 투명도 도형은 유지됩니다.") :
@@ -809,7 +821,15 @@ void CC4IMapView::OnLocalOverlayCommand(UINT id)
                         bool recognized = false;
                         ok = symbols.LoadXml(path, error, recognized);
                         if (ok && !recognized) { ok = false; error = _T("군대부호 iov XML 파일이 아닙니다."); }
-                        if (ok) { m_militaryOverlay.Swap(symbols); m_militaryOverlay.EnsureLayers(m_localOverlay); }
+                        if (ok)
+                        {
+                            m_militaryOverlay.Swap(symbols);
+                            m_militaryOverlay.EnsureLayers(m_localOverlay);
+                            CRect rectangle;
+                            GetClientRect(&rectangle);
+                            if (m_militaryOverlay.FitToWindow(m_pCoordMgr, rectangle))
+                                m_mapFrameCache.InvalidateFrom();
+                        }
                     }
                     else
                     {
@@ -839,6 +859,14 @@ void CC4IMapView::OnLocalOverlayCommand(UINT id)
 
 void CC4IMapView::OnUpdateLocalOverlay(CCmdUI* ui)
 {
+    if (ui->m_nID >= ID_C4_TACTICAL_ACTUAL && ui->m_nID <= ID_C4_TACTICAL_XLARGE)
+    {
+        const int sizes[] = {0,96,192,384};
+        ui->Enable(TRUE);
+        ui->SetRadio(m_militaryOverlay.TacticalDisplaySize()==sizes[ui->m_nID-ID_C4_TACTICAL_ACTUAL]);
+        return;
+    }
+
     const bool military = m_militaryOverlay.SelectionMode();
     const bool canUndo = military ? m_militaryOverlay.CanUndo() : m_localOverlay.CanUndo();
     const bool canRedo = military ? m_militaryOverlay.CanRedo() : m_localOverlay.CanRedo();
@@ -857,6 +885,13 @@ BOOL CC4IMapView::PreTranslateMessage(MSG* msg)
 
     if (msg->message == WM_KEYDOWN && msg->hwnd == GetSafeHwnd())
     {
+        if (msg->wParam != VK_ESCAPE && m_militaryOverlay.CreationEvent(
+            WM_KEYDOWN, (UINT)msg->wParam, CPoint(), m_pCoordMgr, this))
+        {
+            RefreshOverlayLayers();
+            return TRUE;
+        }
+
         if(msg->wParam==VK_ESCAPE){m_militaryOverlay.Cancel();Invalidate(FALSE);}
         if(msg->wParam==VK_RETURN && m_militaryOverlay.Finish()){RefreshOverlayLayers();Invalidate(FALSE);return TRUE;}
         if(msg->wParam==VK_F2 && m_militaryOverlay.Selected()){OnMilitaryEdit();return TRUE;}

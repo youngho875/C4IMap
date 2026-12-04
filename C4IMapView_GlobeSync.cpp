@@ -81,7 +81,7 @@ void CC4IMapView::SyncGlobeView()
             if(!CaptureGlobeSyncState(measured))
                 break;
             const double before=m_pCoordMgr->m_fScale;
-            const double after=(std::max)(1e-6,(std::min)(2500.0,before*measured.metresPerPixel/incoming.metresPerPixel));
+            const double after=(std::max)(1e-6,(std::min)(1.0e9,before*measured.metresPerPixel/incoming.metresPerPixel));
             const double ratio=after/before;
             m_pCoordMgr->m_fCenterX=center.x-(center.x-m_pCoordMgr->m_fCenterX)*ratio;
             m_pCoordMgr->m_fCenterY=center.y-(center.y-m_pCoordMgr->m_fCenterY)*ratio;
