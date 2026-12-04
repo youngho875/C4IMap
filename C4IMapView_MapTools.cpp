@@ -75,8 +75,15 @@ void CC4IMapView::StartMapSearch(bool spatial,CRect area,bool click)
     query.spatial=spatial;
     query.area=area;
     query.ellipse=!click&&frame->m_pRibbonSearchAreaType->GetCurSel()==1;
-    if(click)
+    if (click)
+    {
         query.text.Empty();
+        m_searchJob.Cancel();
+        MapSources().CancelIdentify();
+        frame->m_wndMapProperties.ClearPropList();
+        for (auto& feature : features)
+            feature.identified = true;
+    }
     if(click&&query.layer.IsEmpty())
     {
         bool found=false;
@@ -153,6 +160,7 @@ void CC4IMapView::OnMapRibbonCommand(UINT id)
         m_searchJob.Cancel();
         MapSources().CancelIdentify();
         m_searchMode=0;m_searchDragging=false;
+        frame->m_wndMapProperties.ClearPropList();
         m_searchResults.clear();
         m_searchSelection.clear();
         if(GetCapture()==this)

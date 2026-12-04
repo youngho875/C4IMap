@@ -993,7 +993,26 @@ void CC4IMapView::OnTimer(UINT_PTR id)
         if(m_searchJob.Poll(reply))
         {
             m_searchResults=reply.features;
-            get_mainfrm()->m_wndOutput.ShowMapSearch(reply);
+            auto frame = get_mainfrm();
+            frame->m_wndOutput.ShowMapSearch(reply);
+            if (m_searchMode == 2)
+            {
+                auto& properties = frame->m_wndMapProperties;
+                properties.ClearPropList();
+                if (!reply.features.empty())
+                {
+                    const auto& feature = reply.features.front();
+                    CString title;
+                    title.Format(_T("%s - 객체 %lld"), feature.layer.GetString(), feature.fid);
+                    properties.SetSearchFeatureInfo(title, feature.fields, feature.values);
+                }
+                else
+                {
+                    std::vector<CString> empty;
+                    properties.SetSearchFeatureInfo(_T("선택된 객체 없음"), empty, empty);
+                }
+                properties.ShowPane(TRUE, FALSE, TRUE);
+            }
             Invalidate(FALSE);
         }
         auto frame=get_mainfrm();CWnd* focus=CWnd::GetFocus();

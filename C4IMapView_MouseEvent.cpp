@@ -152,7 +152,12 @@ void CC4IMapView::OnLButtonUp(UINT nFlags, CPoint point)
 
     if(m_searchMode)
     {
-        const int mode=m_searchMode;m_searchMode=0;m_searchDragging=false;m_searchEnd=point;
+        const int mode = m_searchMode;
+        // Click inspection remains active until Search Reset (or another tool).
+        if (mode != 2)
+            m_searchMode = 0;
+        m_searchDragging = false;
+        m_searchEnd = point;
         if(GetCapture()==this)ReleaseCapture();
         if(mode==2)StartMapSearch(true,CRect(point.x-7,point.y-7,point.x+7,point.y+7),true);
         else{CRect area(m_searchStart,point);area.NormalizeRect();if(area.Width()<2||area.Height()<2)area.InflateRect(4,4);StartMapSearch(true,area);}
@@ -266,7 +271,7 @@ void CC4IMapView::OnLButtonUp(UINT nFlags, CPoint point)
     if(localClick)
 	{
 		m_bMapMove=FALSE;
-		ShowLocalFeature(point);
+        // Feature inspection is only started by the ribbon search command.
 	}
 }
 
